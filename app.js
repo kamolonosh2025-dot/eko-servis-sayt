@@ -1,5 +1,5 @@
-import { $, DEMO, api, bindForm, el, formatPhone } from './common.js?v=261223092351';
-import { NARX } from './config.js?v=261223092351';
+import { $, DEMO, api, bindForm, el, formatPhone } from './common.js?v=261223092624';
+import { NARX } from './config.js?v=261223092624';
 
 const VIEWS = ['bosh', 'royxat', 'tanishuv'];
 const SECTIONS = [
@@ -178,6 +178,30 @@ $('ulash').onclick = async () => {
     else { await navigator.clipboard.writeText(url); $('ulash').textContent = 'Havola nusxalandi'; }
   } catch { /* odam ulashishni bekor qildi */ }
 };
+
+// Tuman: bosilganda Toshkent shahridagi hamma tuman ro'yxati ochiladi, klaviatura chiqmaydi.
+const districts = $('tumanlar');
+function openDistricts() {
+  if (districts.open) return;
+  for (const button of districts.querySelectorAll('.tumanlar button')) button.setAttribute('aria-pressed', String(button.value === $('hudud').value));
+  $('hudud').setAttribute('aria-expanded', 'true');
+  districts.showModal();
+  (districts.querySelector('[aria-pressed=true]') ?? districts.querySelector('.tumanlar button')).focus({ preventScroll: true });
+}
+$('hudud').addEventListener('click', openDistricts);
+$('hudud').addEventListener('keydown', event => {
+  if (['Enter', ' ', 'ArrowDown'].includes(event.key)) { event.preventDefault(); openDistricts(); }
+});
+districts.addEventListener('close', () => $('hudud').setAttribute('aria-expanded', 'false'));
+districts.addEventListener('click', event => {
+  const button = event.target.closest('button');
+  if (!button && event.target !== districts) return; // ro'yxat orasidagi bo'sh joy
+  districts.close();
+  if (!button?.value) return;
+  $('hudud').value = button.value;
+  $('hudud').dispatchEvent(new Event('input', { bubbles: true }));
+  if (!$('manzil').value) $('manzil').focus();
+});
 
 progress();
 // Sahifa darhol chiqadi, jadvaldagi ma'lumot kelganda yangilanadi.
