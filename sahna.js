@@ -1,85 +1,503 @@
-// Jonli rasm: odam qavatini tanlaydi, xodim zinadan chiqib, xaltani eshik oldidan olib ketadi.
-import { $ } from './common.js?v=261223081749';
+// Jonli rasm: moshina keladi, xodim qavatga chiqib xaltani oladi, moshinaga soladi, moshina ketadi. Keyin yana qaytadan.
+import { $ } from './common.js?v=261223083339';
 
-const worker = $('xodim');
+const canvas = $('sahna');
+const ctx = canvas.getContext('2d');
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const GROUND = 430, STEP = 76;
-let run = 0;
+const WORLD_W = 900, WORLD_H = 500, GROUND = 430, FLOOR = 76, ROAD = 474, PARK = 556;
+const MAN = 0.56; // odam 100 birlikda chiziladi, bo'yi eshikka mos
+const TAU = Math.PI * 2, RAD = Math.PI / 180;
+const mix = (a, b, t) => a + (b - a) * t;
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const smooth = t => t * t * (3 - 2 * t);
 
-// Yo'l: ko'chadan zinaga, har qavatda ikki marsh, keyin eshik oldiga.
-function route(floor) {
-  const points = [[690, GROUND], [345, GROUND]];
-  for (let f = 1; f < floor; f++) {
-    const y = GROUND - (f - 1) * STEP;
-    points.push([455, y - STEP / 2], [345, y - STEP]);
+const floorY = floor => GROUND - (floor - 1) * FLOOR;
+const man = { x: 0, y: GROUND, face: -1, phase: 0, stride: 0, slope: 0, bend: 0, reach: null, visible: false };
+const truck = { x: -260, wheel: 0, bounce: 0 };
+const bag = { mode: 'none', x: 0, y: 0, floor: 0, swing: 0, turn: 0 };
+const camera = { x: 450, y: 250, h: 500 };
+let shot = { x: 450, y: 250, h: 500 }, night = 0, lit = 0, tasks = [], run = 0, clock = 0;
+
+/* ---------- Chizish ---------- */
+
+// Ikki tomoni har xil qalinlikdagi a'zo. Burchak pastdan oldinga qarab o'lchanadi.
+function limb(x, y, angle, length, w1, w2, color) {
+  const ex = x + Math.sin(angle) * length, ey = y + Math.cos(angle) * length;
+  const nx = Math.cos(angle), ny = -Math.sin(angle);
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(x, y, w1, 0, TAU);
+  ctx.arc(ex, ey, w2, 0, TAU);
+  ctx.moveTo(x + nx * w1, y + ny * w1);
+  ctx.lineTo(ex + nx * w2, ey + ny * w2);
+  ctx.lineTo(ex - nx * w2, ey - ny * w2);
+  ctx.lineTo(x - nx * w1, y - ny * w1);
+  ctx.fill('nonzero');
+  return [ex, ey];
+}
+
+function legPose(phase) {
+  const s = man.stride, up = man.slope > 0 ? 1 : 0, down = man.slope < 0 ? 1 : 0;
+  const thigh = (s * ((22 + up * 6) * Math.sin(phase) + 3 + up * 13 + down * 5) + man.bend * 48) * RAD;
+  const knee = (4 + s * (5 + (46 + up * 16) * Math.max(0, Math.cos(phase)) ** 1.4 + up * 10 + down * 8) + man.bend * 82) * RAD;
+  return [thigh, thigh - knee];
+}
+
+function leg(hipY, [thigh, shin], near) {
+  const [kx, ky] = limb(0, hipY, thigh, 24, 5.4, 4, near ? '#2f3d4c' : '#222d39');
+  const [ax, ay] = limb(kx, ky, shin, 22, 4, 3, near ? '#2a3745' : '#1e2832');
+  // Etik
+  ctx.save();
+  ctx.translate(ax, ay);
+  ctx.rotate(clamp(-shin * 0.55, -0.5, 0.75));
+  ctx.fillStyle = near ? '#1b1d1f' : '#121415';
+  ctx.beginPath();
+  ctx.moveTo(-3.6, -6);
+  ctx.lineTo(3.4, -6);
+  ctx.quadraticCurveTo(4, -1, 9, 0);
+  ctx.quadraticCurveTo(11.5, 1, 11, 4);
+  ctx.lineTo(-4, 4);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#5d5a55';
+  ctx.fillRect(-4, 3, 15, 1.4);
+  ctx.restore();
+}
+
+function drawBag(x, y, scale, turn = 0) {
+  // Koordinata: xaltaning bog'langan uchi
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(turn);
+  ctx.scale(scale, scale);
+  const skin = ctx.createRadialGradient(-5, 13, 2, 0, 18, 22);
+  skin.addColorStop(0, '#59656c');
+  skin.addColorStop(0.35, '#2b3338');
+  skin.addColorStop(1, '#12171a');
+  ctx.fillStyle = skin;
+  ctx.beginPath();
+  ctx.moveTo(-1.5, 2);
+  ctx.bezierCurveTo(-7, 5, -15, 13, -14, 23);
+  ctx.bezierCurveTo(-14, 32, -7, 33, 0, 33);
+  ctx.bezierCurveTo(8, 33, 14, 31, 14, 23);
+  ctx.bezierCurveTo(14, 13, 7, 5, 1.5, 2);
+  ctx.lineTo(5, -5);
+  ctx.lineTo(1, -2);
+  ctx.lineTo(-4, -5);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = 'rgb(255 255 255 / .22)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(-3, 6); ctx.quadraticCurveTo(-9, 13, -9, 21);
+  ctx.moveTo(2, 6); ctx.quadraticCurveTo(5, 13, 4, 22);
+  ctx.moveTo(-1, 5); ctx.quadraticCurveTo(-3, 14, -2, 27);
+  ctx.stroke();
+  ctx.fillStyle = '#a6dc2a';
+  ctx.fillRect(-2.6, 0, 5.2, 2.4);
+  ctx.restore();
+}
+
+function drawMan() {
+  if (!man.visible) return;
+  // Soya
+  ctx.fillStyle = 'rgb(30 40 50 / .2)';
+  ctx.beginPath();
+  ctx.ellipse(man.x, man.y + 0.5, 11, 2.2, 0, 0, TAU);
+  ctx.fill();
+  ctx.save();
+  ctx.translate(man.x, man.y);
+  ctx.scale(man.face * MAN, MAN);
+  const near = legPose(man.phase), far = legPose(man.phase + Math.PI);
+  const reach = ([a, b]) => 24 * Math.cos(a) + 22 * Math.cos(b) + 4;
+  const hip = -Math.max(reach(near), reach(far)); // qaysi oyoq yerda bo'lsa, tana shunga tayanadi
+  const loaded = bag.mode === 'hand';
+  const lean = ((man.stride * (4 + (man.slope > 0 ? 8 : man.slope < 0 ? -3 : 0)) - (loaded ? 3 : 0)) + man.bend * 58) * RAD;
+  const sx = Math.sin(lean) * 31, sy = hip - Math.cos(lean) * 31; // yelka
+  const swing = Math.sin(man.phase) * man.stride;
+
+  // Orqadagi qo'l va oyoq
+  let [ex, ey] = limb(sx - 1, sy + 3, lean * 0.6 + swing * 0.42, 16, 4.2, 3.4, '#0b3a25');
+  let [hx, hy] = limb(ex, ey, lean * 0.6 + swing * 0.42 + 0.32 + man.bend * 0.3, 14, 3.4, 2.7, '#0b3a25');
+  ctx.fillStyle = '#33383b';
+  ctx.beginPath(); ctx.arc(hx, hy, 3, 0, TAU); ctx.fill();
+  leg(hip, far, false);
+  leg(hip, near, true);
+
+  // Tana: qishki kurtka va yorug' nimcha
+  ctx.save();
+  ctx.translate(0, hip);
+  ctx.rotate(lean);
+  const cloth = ctx.createLinearGradient(-9, 0, 9, 0);
+  cloth.addColorStop(0, '#0a3b24');
+  cloth.addColorStop(0.6, '#12603c');
+  cloth.addColorStop(1, '#0d4a2e');
+  ctx.fillStyle = cloth;
+  ctx.beginPath();
+  ctx.moveTo(-7, 5); ctx.lineTo(7.5, 5);
+  ctx.quadraticCurveTo(9.5, -14, 7.5, -28);
+  ctx.quadraticCurveTo(5, -34.5, 0, -35);
+  ctx.quadraticCurveTo(-7, -34, -8.5, -26);
+  ctx.quadraticCurveTo(-9, -10, -7, 5);
+  ctx.fill();
+  const vest = ctx.createLinearGradient(-9, 0, 9, 0);
+  vest.addColorStop(0, '#86b51a');
+  vest.addColorStop(0.65, '#c3ef45');
+  vest.addColorStop(1, '#9fd026');
+  ctx.fillStyle = vest;
+  ctx.beginPath();
+  ctx.moveTo(-7.6, 1); ctx.lineTo(8, 1);
+  ctx.quadraticCurveTo(9.4, -14, 7.6, -27);
+  ctx.lineTo(3, -33.5); ctx.lineTo(-4, -33.5);
+  ctx.quadraticCurveTo(-8, -30, -8.6, -25);
+  ctx.quadraticCurveTo(-9, -10, -7.6, 1);
+  ctx.fill();
+  ctx.fillStyle = '#eef3f4';
+  ctx.fillRect(-8.3, -7, 16.8, 3);
+  ctx.fillRect(-8.6, -15, 17.2, 3);
+  ctx.fillRect(-3.5, -33, 3, 18);
+  ctx.restore();
+
+  // Bosh: yon tomondan
+  ctx.save();
+  ctx.translate(sx + Math.sin(lean) * 5, sy - 3);
+  ctx.rotate(lean * 0.55);
+  ctx.fillStyle = '#b97f59';
+  ctx.fillRect(-2.6, -4, 5.6, 7);
+  ctx.fillStyle = '#0a3b24';
+  ctx.beginPath(); ctx.ellipse(0, 1.5, 6, 3.2, 0, 0, TAU); ctx.fill();
+  const face = ctx.createLinearGradient(-6, 0, 7, 0);
+  face.addColorStop(0, '#bd835d');
+  face.addColorStop(1, '#e3b08a');
+  ctx.fillStyle = face;
+  ctx.beginPath();
+  ctx.moveTo(-5.4, -10);
+  ctx.quadraticCurveTo(-5.6, -18, 1, -18);
+  ctx.quadraticCurveTo(6, -17.500, 6, -12.5);
+  ctx.lineTo(8, -9.4);          // burun
+  ctx.lineTo(6.3, -8.7);
+  ctx.quadraticCurveTo(6.9, -6.8, 6, -5.8);
+  ctx.quadraticCurveTo(6.1, -2.4, 3, -2);
+  ctx.quadraticCurveTo(-3, -2.4, -5.4, -10);
+  ctx.fill();
+  ctx.fillStyle = '#3a2618';    // soqol, qosh, ko'z
+  ctx.globalAlpha = 0.35;
+  ctx.beginPath(); ctx.moveTo(6, -5.8); ctx.quadraticCurveTo(6.1, -2.2, 3, -1.900); ctx.quadraticCurveTo(-2, -2.4, -4, -7); ctx.quadraticCurveTo(1, -4, 3, -6.4); ctx.closePath(); ctx.fill();
+  ctx.globalAlpha = 1;
+  ctx.fillRect(3.3, -12.6, 2.8, 0.9);
+  ctx.beginPath(); ctx.arc(4.8, -10.700, 0.75, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#a96f4b';
+  ctx.beginPath(); ctx.ellipse(-1.200, -9.6, 1.4, 2, 0, 0, TAU); ctx.fill();
+  const hat = ctx.createLinearGradient(-6, 0, 6, 0);
+  hat.addColorStop(0, '#07301d');
+  hat.addColorStop(1, '#14693f');
+  ctx.fillStyle = hat;
+  ctx.beginPath();
+  ctx.moveTo(-6.4, -11.5);
+  ctx.quadraticCurveTo(-7.5, -21.5, 0.5, -21.8);
+  ctx.quadraticCurveTo(7, -21, 6.7, -13.8);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = '#a6dc2a';
+  ctx.lineWidth = 2.4;
+  ctx.beginPath(); ctx.moveTo(-6.3, -12.5); ctx.lineTo(6.6, -14.6); ctx.stroke();
+  ctx.restore();
+
+  // Oldingi qo'l: yuradi, xalta ushlaydi yoki xaltaga cho'ziladi
+  let upper = lean * 0.6 - swing * (loaded ? 0.1 : 0.42), fore = upper + (loaded ? 0.06 : 0.34);
+  if (man.reach) {
+    const tx = (man.reach.x - man.x) * man.face / MAN - sx, ty = (man.reach.y - man.y) / MAN - (sy + 3);
+    const d = clamp(Math.hypot(tx, ty), 6, 29.8), base = Math.atan2(tx, ty);
+    upper = base - Math.acos(clamp((16 * 16 + d * d - 14 * 14) / (2 * 16 * d), -1, 1));
+    fore = upper + Math.PI - Math.acos(clamp((16 * 16 + 14 * 14 - d * d) / (2 * 16 * 14), -1, 1));
   }
-  points.push([300, GROUND - (floor - 1) * STEP]);
+  [ex, ey] = [sx + Math.sin(upper) * 16, sy + 3 + Math.cos(upper) * 16];
+  [hx, hy] = [ex + Math.sin(fore) * 14, ey + Math.cos(fore) * 14];
+  if (loaded) drawBag(hx, hy + 1, 1, bag.swing + swing * 0.09);
+  limb(sx, sy + 3, upper, 16, 4.8, 3.8, '#14663f');
+  limb(ex, ey, fore, 14, 3.8, 3, '#11583a');
+  ctx.fillStyle = '#3d4448';
+  ctx.beginPath(); ctx.arc(hx, hy, 3.4, 0, TAU); ctx.fill();
+  ctx.restore();
+  man.hand = { x: man.x + hx * MAN * man.face, y: man.y + hy * MAN };
+}
+
+let art; // oldindan chizilgan uy va moshina
+function drawTruck() {
+  const x = truck.x, y = ROAD - 110 + truck.bounce;
+  ctx.fillStyle = 'rgb(20 28 34 / .28)';
+  ctx.beginPath(); ctx.ellipse(x + 110, ROAD + 1, 112, 6, 0, 0, TAU); ctx.fill();
+  ctx.drawImage(art.truck, x, y, 220, 110);
+  for (const wx of [48, 76, 182]) {
+    ctx.save();
+    ctx.translate(x + wx, ROAD - 13);
+    ctx.fillStyle = '#15181a';
+    ctx.beginPath(); ctx.arc(0, 0, 13.5, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#aab5bb';
+    ctx.beginPath(); ctx.arc(0, 0, 7.2, 0, TAU); ctx.fill();
+    ctx.rotate(truck.wheel);
+    ctx.fillStyle = '#4c565c';
+    for (let i = 0; i < 6; i++) { ctx.rotate(TAU / 6); ctx.beginPath(); ctx.arc(4.6, 0, 1.2, 0, TAU); ctx.fill(); }
+    ctx.beginPath(); ctx.arc(0, 0, 2.2, 0, TAU); ctx.fill();
+    ctx.restore();
+  }
+}
+
+const snow = Array.from({ length: 70 }, () => ({ x: Math.random() * WORLD_W, y: Math.random() * WORLD_H, r: 0.8 + Math.random() * 1.7, v: 14 + Math.random() * 16, p: Math.random() * TAU }));
+
+function render(dt) {
+  const W = canvas.width, H = canvas.height, aspect = W / H;
+  // Kamera silliq ergashadi va rasm chetidan chiqmaydi.
+  const k = dt ? 1 - Math.exp(-dt * 1.5) : 1;
+  const wantH = Math.min(shot.h, WORLD_H, WORLD_W / aspect);
+  camera.h += (wantH - camera.h) * k;
+  camera.x += (shot.x - camera.x) * k;
+  camera.y += (shot.y - camera.y) * k;
+  const vh = camera.h, vw = vh * aspect;
+  const cx = clamp(camera.x, vw / 2, WORLD_W - vw / 2), cy = clamp(camera.y, vh / 2, WORLD_H - vh / 2);
+  const s = H / vh;
+  ctx.setTransform(s, 0, 0, s, W / 2 - cx * s, H / 2 - cy * s);
+  ctx.drawImage(art.house, 0, 0, WORLD_W, WORLD_H);
+  if (lit) {
+    ctx.fillStyle = 'rgb(255 211 107 / .8)';
+    for (const x of [60, 128]) { ctx.fillRect(x, floorY(lit) - 56, 25, 32); ctx.fillRect(x + 28, floorY(lit) - 56, 24, 32); }
+  }
+  if (bag.mode === 'door') drawBag(bag.x, bag.y - 33 * MAN, MAN);
+  drawMan();
+  if (bag.mode === 'air') drawBag(bag.x, bag.y, MAN, bag.turn);
+  drawTruck();
+  ctx.fillStyle = 'rgb(255 255 255 / .85)';
+  ctx.beginPath();
+  for (const f of snow) {
+    f.y += f.v * dt; f.p += dt;
+    if (f.y > WORLD_H) { f.y = -4; f.x = Math.random() * WORLD_W; }
+    const x = f.x + Math.sin(f.p) * 6;
+    ctx.moveTo(x + f.r, f.y); ctx.arc(x, f.y, f.r, 0, TAU);
+  }
+  ctx.fill();
+  if (night) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = `rgb(8 20 38 / ${night * 0.72})`;
+    ctx.fillRect(0, 0, W, H);
+  }
+}
+
+/* ---------- Harakat ---------- */
+
+const STOP = Symbol('stop');
+function tween(ms, step) {
+  const id = run;
+  return new Promise((resolve, reject) => tasks.push({ id, ms, time: 0, step, resolve, reject }));
+}
+const pause = ms => tween(ms, () => {});
+
+async function walk(points, follow) {
+  man.visible = true;
+  for (let i = 1; i < points.length; i++) {
+    const [ax, ay] = points[i - 1], [bx, by] = points[i];
+    const length = Math.hypot(bx - ax, by - ay);
+    if (!length) continue;
+    man.face = bx < ax ? -1 : 1;
+    man.slope = by < ay ? 1 : by > ay ? -1 : 0;
+    const first = i === 1, last = i === points.length - 1, speed = man.slope ? 44 : 56;
+    let before = 0;
+    await tween(length / speed * 1000, t => {
+      man.phase += (t - before) * length / (man.slope ? 42 : 50) * TAU;
+      before = t;
+      man.x = mix(ax, bx, t);
+      man.y = mix(ay, by, t);
+      man.stride = Math.min(1, first ? t * length / 10 : 1, last ? (1 - t) * length / 10 : 1);
+      if (follow) follow();
+    });
+  }
+  man.stride = 0;
+  man.slope = 0;
+}
+
+function pathTo(floor, from) {
+  const points = [[from, GROUND], [345, GROUND]];
+  for (let f = 1; f < floor; f++) points.push([425, floorY(f) - FLOOR / 2], [345, floorY(f + 1)]);
+  points.push([286, floorY(floor)]);
   return points;
 }
 
-function walk(points, duration, id) {
-  const lengths = points.slice(1).map(([x, y], i) => Math.hypot(x - points[i][0], y - points[i][1]));
-  const total = lengths.reduce((a, b) => a + b, 0);
-  return new Promise(resolve => {
-    let start;
-    requestAnimationFrame(function frame(now) {
-      if (id !== run) return;
-      start ??= now;
-      const t = Math.min(1, (now - start) / duration);
-      let left = t * total, i = 0;
-      while (i < lengths.length - 1 && left > lengths[i]) left -= lengths[i++];
-      const [a, b] = [points[i], points[i + 1]], k = lengths[i] ? Math.min(1, left / lengths[i]) : 1;
-      const bob = Math.abs(Math.sin(t * duration / 95)) * 2.5;
-      worker.setAttribute('transform', `translate(${a[0] + (b[0] - a[0]) * k} ${a[1] + (b[1] - a[1]) * k - bob}) scale(${b[0] < a[0] ? -1 : 1} 1)`);
-      if (t < 1) requestAnimationFrame(frame);
-      else resolve();
-    });
+const wide = x => { shot = { x, y: 260, h: 500 }; };
+const onMan = h => { shot = { x: man.x + man.face * 12, y: man.y - 34, h }; };
+const say = text => { $('sahna-gap').textContent = text; };
+
+async function visit(floor, visitNumber) {
+  // 1. Moshina keladi
+  Object.assign(bag, { mode: 'door', x: 266, y: floorY(floor), floor, swing: 0, turn: 0 });
+  lit = floor;
+  man.visible = false;
+  man.bend = 0;
+  man.reach = null;
+  for (const b of document.querySelectorAll('#qavatlar button')) b.setAttribute('aria-pressed', String(Number(b.dataset.qavat) === floor));
+  say(visitNumber > 1 ? '2 kun o\'tdi, yana keldik' : 'Keldik');
+  await tween(3400, t => {
+    const x = mix(-240, PARK, 1 - (1 - t) ** 2.2);
+    truck.wheel += (x - truck.x) / 13;
+    truck.bounce = Math.sin(t * 60) * 0.7 * (1 - t);
+    truck.x = x;
+    wide(clamp(truck.x + 60, 330, 620));
   });
+  await pause(350);
+  // 2. Xodim chiqadi
+  say(floor === 1 ? 'Xodim eshigingizga kelyapti' : `Xodim ${floor}-qavatga chiqyapti`);
+  const path = pathTo(floor, PARK + 120);
+  await walk(path, () => onMan(235));
+  // 3. Xaltani oladi
+  shot = { x: 285, y: floorY(floor) - 34, h: 190 };
+  await pause(300);
+  const knot = { x: bag.x, y: bag.y - 33 * MAN };
+  await tween(900, t => { man.bend = smooth(t); man.reach = { x: mix(man.x - 6, knot.x, smooth(t)), y: mix(man.y - 24, knot.y, smooth(t)) }; });
+  bag.mode = 'hand';
+  say('Xaltani oldi');
+  await tween(900, t => { man.bend = 1 - smooth(t); man.reach = { x: mix(knot.x, man.x - 5, smooth(t)), y: mix(knot.y, man.y - 24, smooth(t)) }; });
+  man.reach = null;
+  await pause(250);
+  lit = 0;
+  // 4. Pastga tushadi va moshinaga soladi
+  if (floor > 1) say('Pastga olib tushyapti');
+  const back = path.slice(0, -1).reverse();
+  await walk([[286, floorY(floor)], ...back.slice(0, -1), [PARK - 20, GROUND + 10]], () => onMan(245));
+  man.face = 1;
+  shot = { x: PARK + 30, y: 400, h: 230 };
+  await pause(300);
+  say('Moshinaga soldi');
+  const rest = { ...man.hand };
+  const mouth = { x: PARK + 15, y: ROAD - 60 };
+  await tween(480, t => { man.reach = { x: rest.x - 9 * smooth(t), y: rest.y - 2 * smooth(t) }; bag.swing = 0.35 * smooth(t); });
+  await tween(420, t => { man.reach = { x: mix(rest.x - 9, man.x + 14, smooth(t)), y: mix(rest.y - 2, man.y - 38, smooth(t)) }; bag.swing = mix(0.35, -0.7, smooth(t)); });
+  const from = { ...man.hand };
+  bag.mode = 'air';
+  await tween(480, t => {
+    bag.x = mix(from.x, mouth.x, t);
+    bag.y = mix(from.y, mouth.y, t) - Math.sin(t * Math.PI) * 13;
+    bag.turn = -0.7 - t * 0.9;
+    man.reach = { x: man.x + 14 - 8 * t, y: man.y - 38 + 14 * t };
+  });
+  bag.mode = 'none';
+  man.reach = null;
+  await pause(450);
+  // 5. Moshina ketadi
+  wide(620);
+  await walk([[man.x, man.y], [PARK + 24, GROUND + 6], [PARK + 150, GROUND + 6]]);
+  man.visible = false;
+  await pause(300);
+  say('Har 2 kunda yana kelamiz');
+  await tween(3200, t => {
+    const x = PARK + 620 * t ** 2.2;
+    truck.wheel += (x - truck.x) / 13;
+    truck.bounce = Math.sin(t * 70) * 0.7 * t;
+    truck.x = x;
+    wide(620 - 170 * t);
+  });
+  // Kun o'tadi
+  await tween(1700, t => { night = Math.sin(t * Math.PI); if (t > 0.5) truck.x = -260; });
+  night = 0;
 }
 
-const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
-
-async function visit(floor) {
+const ORDER = [3, 2, 4, 1, 5];
+async function loop(first) {
+  tasks = [];
   const id = ++run;
-  const say = text => { $('sahna-gap').textContent = text; };
-  for (const b of document.querySelectorAll('#qavatlar button')) b.setAttribute('aria-pressed', String(Number(b.dataset.qavat) === floor));
-  for (const f of document.querySelectorAll('#bino .uy')) f.classList.toggle('yoniq', Number(f.dataset.qavat) === floor);
-  const bag = $('xalta');
-  bag.setAttribute('transform', `translate(268 ${GROUND - (floor - 1) * STEP})`);
-  bag.style.visibility = '';
-  worker.classList.remove('yukli');
-  const done = floor === 1 ? 'Tayyor! Xalta eshigingiz oldidan olib ketildi.' : `Tayyor! ${floor}-qavatdan olib ketildi, siz pastga tushmadingiz.`;
-  if (calm) { bag.style.visibility = 'hidden'; say(done); return; }
-  const path = route(floor), time = 1000 + (floor - 1) * 560;
-  say(floor === 1 ? 'Xodim eshigingizga kelyapti...' : `Xodim ${floor}-qavatga chiqyapti...`);
-  worker.classList.add('yuradi');
-  await walk(path, time, id);
-  worker.classList.remove('yuradi');
-  await wait(350);
-  if (id !== run) return;
-  bag.style.visibility = 'hidden';
-  worker.classList.add('yukli', 'yuradi');
-  say('Xaltani oldi, pastga tushyapti...');
-  await walk(path.reverse(), time * 0.9, id);
-  worker.classList.remove('yuradi');
-  say(done);
+  night = 0;
+  truck.x = -260;
+  try {
+    for (let n = 1, i = first ? ORDER.indexOf(first) : 0; ; n++, i++) await visit(ORDER[i % 5], n);
+  } catch (e) { if (e !== STOP || id === run) throw e; }
+}
+
+function update(dt) {
+  clock += dt;
+  let left = dt * 1000;
+  // Bitta kadrda qisqa harakat tugasa, keyingisi keyingi kadrda boshlanadi.
+  for (const task of [...tasks]) {
+    if (task.id !== run) { tasks.splice(tasks.indexOf(task), 1); task.reject(STOP); continue; }
+    task.time += left;
+    const t = Math.min(1, task.time / task.ms);
+    task.step(t);
+    if (t === 1) { tasks.splice(tasks.indexOf(task), 1); task.resolve(); }
+  }
+}
+
+async function load(name, w, h, scale, decorate) {
+  const image = new Image();
+  image.src = name;
+  await image.decode();
+  const c = document.createElement('canvas');
+  c.width = w * scale;
+  c.height = h * scale;
+  const g = c.getContext('2d');
+  g.drawImage(image, 0, 0, c.width, c.height);
+  g.scale(scale, scale);
+  decorate?.(g);
+  return c;
+}
+
+let visible = false, last = 0, started = false;
+function frame(now) {
+  if (!visible) { last = 0; return; }
+  requestAnimationFrame(frame);
+  if (document.getElementById('intro')) return;
+  if (last && now - last < 22) return; // 40 kadr yetarli, quvvat tejaladi
+  const dt = last ? Math.min(0.06, (now - last) / 1000) : 0;
+  last = now;
+  update(dt);
+  render(dt);
+}
+
+function resize() {
+  const ratio = Math.min(devicePixelRatio || 1, 2);
+  const w = Math.round(canvas.clientWidth * ratio), h = Math.round(canvas.clientHeight * ratio);
+  if (!w || (canvas.width === w && canvas.height === h)) return;
+  canvas.width = w;
+  canvas.height = h;
+  if (art) render(0);
+}
+
+async function start() {
+  started = true;
+  const scale = clamp(canvas.clientHeight * Math.min(devicePixelRatio || 1, 2) / 230, 1.5, 2.6);
+  await document.fonts.ready;
+  const [house, body] = await Promise.all([
+    load(canvas.dataset.uy, WORLD_W, WORLD_H, scale),
+    load(canvas.dataset.moshina, 220, 110, scale, g => {
+      g.font = '700 13.5px Unbounded, sans-serif';
+      g.textAlign = 'center';
+      g.fillStyle = '#d6ff6a';
+      g.fillText('EKO', 91, 44);
+      g.fillStyle = '#fff';
+      g.fillText('SERVIS', 91, 60);
+    }),
+  ]);
+  art = { house, truck: body };
+  resize();
+  if (calm) {
+    Object.assign(man, { visible: true, x: 292, y: floorY(3), face: -1 });
+    Object.assign(bag, { mode: 'door', x: 266, y: floorY(3) });
+    truck.x = PARK;
+    lit = 3;
+    say('Xodim eshigingizgacha chiqadi');
+    render(0);
+    return;
+  }
+  if (!run) loop();
+  requestAnimationFrame(frame);
 }
 
 $('qavatlar').addEventListener('click', event => {
   const floor = Number(event.target.dataset?.qavat);
-  if (floor) visit(floor);
+  if (!floor || !art) return;
+  if (calm) { man.y = floorY(floor); bag.y = man.y; lit = floor; render(0); return; }
+  loop(floor);
 });
-
-// Birinchi marta ko'ringanda o'zi bir marta ko'rsatadi.
-const seen = new IntersectionObserver(([entry]) => {
-  if (!entry.isIntersecting || document.getElementById('intro')) return;
-  seen.disconnect();
-  if (!run) visit(4);
-}, { threshold: [0.35, 0.5, 0.7] });
-seen.observe($('bino'));
-
-// Tayyorlash kartochkalari: bosilsa maslahat ochiladi.
-$('maslahat').addEventListener('click', event => {
-  const card = event.target.closest('button');
-  if (card) card.setAttribute('aria-expanded', String(card.getAttribute('aria-expanded') !== 'true'));
-});
+new ResizeObserver(resize).observe(canvas);
+new IntersectionObserver(([entry]) => {
+  const was = visible;
+  visible = entry.isIntersecting;
+  if (!visible || was) return;
+  if (!started) start();
+  else if (art && !calm) requestAnimationFrame(frame);
+}, { rootMargin: '80px' }).observe(canvas);
