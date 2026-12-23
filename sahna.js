@@ -1,6 +1,6 @@
 // Jonli rasm: moshina keladi, xodim hamma qavatdan xaltalarni yig'ib tushadi, moshinaga soladi, moshina ketadi. Keyin yana qaytadan.
 // Butun uy doim ko'rinib turadi, rasm yaqinlashmaydi.
-import { $ } from './common.js?v=261223104729';
+import { $ } from './common.js?v=261223105906';
 
 const canvas = $('sahna');
 const ctx = canvas.getContext('2d');
@@ -458,7 +458,7 @@ function frame(now) {
   if (!visible) { last = 0; return; }
   requestAnimationFrame(frame);
   if (document.getElementById('intro')) return;
-  if (last && now - last < 22) return; // 40 kadr yetarli, quvvat tejaladi
+  if (last && now - last < 30) return; // 30 kadr yetarli, quvvat tejaladi
   const dt = last ? Math.min(0.06, (now - last) / 1000) : 0;
   last = now;
   update(dt);

@@ -1,6 +1,6 @@
 // Sarlavha harflarining ustida katta shaffof muz bo'laklari va sumalaklar turadi. Muz harfning tepasida, o'rtasini yopmaydi.
 // Mayda matn, tugma, telefon raqami, narx va kataklar toza qoladi: ular tiniq o'qilishi kerak.
-const SKIP = '.raqam, .past, #aloqa, [data-narx], .e, #sahna-gap, datalist, script, [aria-hidden=true]';
+const SKIP = '.raqam, .qadam, .btn, .past, #aloqa, [data-narx], .e, #sahna-gap, datalist, script, [aria-hidden=true]';
 const PAD = 34, SMALLEST = 20, STEP = 350; // chetidagi joy, muz tushadigan eng kichik harf, muz o'sadigan qadam (ms)
 
 if (document.documentElement.classList.contains('qish')) {
@@ -242,6 +242,20 @@ if (document.documentElement.classList.contains('qish')) {
     }).observe(document.querySelector('main'), { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'open'] });
     addEventListener('resize', changed);
     if (calm) return;
+    // Muzdek yaltirash: ko'rinib turgan sarlavhalardan navbat bilan o'tadi, qolgan paytda hech narsa ishlamaydi.
+    setInterval(() => {
+      if (document.hidden) return;
+      let delay = 0;
+      for (const heading of document.querySelectorAll('.hero h1 span, main h2, .nomi b')) {
+        const { top, bottom } = heading.getBoundingClientRect();
+        if (bottom <= 0 || top >= innerHeight) continue;
+        heading.style.animationDelay = (delay += 0.15) + 's';
+        heading.classList.add('yalt');
+      }
+    }, 8000);
+    addEventListener('animationend', event => {
+      if (event.animationName === 'yaltir') event.target.classList.remove('yalt');
+    });
     setInterval(() => {
       if (document.hidden) return;
       for (const item of items) {

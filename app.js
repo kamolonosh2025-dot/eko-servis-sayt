@@ -1,5 +1,5 @@
-import { $, DEMO, api, bindForm, el, formatPhone } from './common.js?v=261223104729';
-import { NARX } from './config.js?v=261223104729';
+import { $, DEMO, api, bindForm, el, formatPhone } from './common.js?v=261223105906';
+import { NARX } from './config.js?v=261223105906';
 
 const VIEWS = ['bosh', 'royxat', 'tanishuv'];
 const SECTIONS = [
@@ -90,10 +90,13 @@ function draw() {
   }
   for (const a of document.querySelectorAll('.guest')) a.hidden = !!me;
   $('nav-tan').textContent = me ? 'Mening sahifam' : 'Tanishuv';
+  drawPanel();
   $('narx-hop').href = me ? '#tanishuv' : '#royxat';
   $('narx-hop').textContent = me ? "Olib ketish kunlarini ko'rish" : "Hop, ro'yxatdan o'taman";
-  $('cta').href = me ? '#tanishuv' : '#royxat';
-  $('cta').textContent = me ? "Olib ketish kunlarini ko'rish" : "Ro'yxatdan o'tish";
+  for (const button of document.querySelectorAll('[data-cta]')) {
+    button.href = me ? '#tanishuv' : '#royxat';
+    button.textContent = me ? "Olib ketish kunlarini ko'rish" : "Ro'yxatdan o'tish";
+  }
 
   const visible = SECTIONS.filter(([key, , base]) => base || info[key] || (key === 'tolov' && info.telefon));
   $('th').textContent = me ? 'Xush kelibsiz, ' + me.ism : 'Eko servis bilan tanishuv';
@@ -133,7 +136,16 @@ function scroll() {
 }
 addEventListener('hashchange', () => { draw(); scroll(); });
 // Shu bo'lim ochiq turganda tugma qayta bosilsa ham ishlaydi.
-document.querySelector('.qongiroq')?.addEventListener('click', () => { if (location.hash === '#ishonch') scroll(); });
+for (const link of document.querySelectorAll('a[href="#ishonch"]')) link.addEventListener('click', () => { if (location.hash === '#ishonch') scroll(); });
+
+// Telefondagi pastki panel: tepadagi tugma ham, telefon raqamlari ham ko'rinmay turganda chiqadi.
+const inSight = new Map([[$('cta'), true], [$('ishonch'), false]]);
+const watcher = new IntersectionObserver(entries => {
+  for (const { target, isIntersecting } of entries) inSight.set(target, isIntersecting);
+  drawPanel();
+});
+function drawPanel() { $('panel').inert = $('v-bosh').hidden || [...inSight.values()].includes(true); }
+for (const target of inSight.keys()) watcher.observe(target);
 
 const signUp = bindForm('royxat', { ism: 'ism', tel: 'tel', hudud: 'hudud', manzil: 'manzil' }, async values => {
   me = await api('royxat', values);
