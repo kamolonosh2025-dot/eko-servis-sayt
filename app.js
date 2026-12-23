@@ -1,4 +1,4 @@
-import { $, DEMO, api, bindForm, el, formatPhone } from './common.js?v=2612230757';
+import { $, DEMO, api, bindForm, el, formatPhone } from './common.js?v=2612230800';
 
 const VIEWS = ['bosh', 'royxat', 'tanishuv'];
 const SECTIONS = [
@@ -124,7 +124,13 @@ function go(view) {
   draw();
   scrollTo(0, 0);
 }
-addEventListener('hashchange', () => { draw(); scrollTo(0, 0); });
+function scroll() {
+  if (location.hash === '#ishonch') $('ishonch').scrollIntoView();
+  else scrollTo(0, 0);
+}
+addEventListener('hashchange', () => { draw(); scroll(); });
+// Shu bo'lim ochiq turganda tugma qayta bosilsa ham ishlaydi.
+document.querySelector('.qongiroq')?.addEventListener('click', () => { if (location.hash === '#ishonch') scroll(); });
 
 const signUp = bindForm('royxat', { ism: 'ism', tel: 'tel', hudud: 'hudud', manzil: 'manzil' }, async values => {
   me = await api('royxat', values);
@@ -156,6 +162,7 @@ $('ulash').onclick = async () => {
 
 // Sahifa darhol chiqadi, jadvaldagi ma'lumot kelganda yangilanadi.
 draw();
+if (location.hash === '#ishonch') scroll();
 const [meResult, infoResult] = await Promise.allSettled([api('men'), api('sozlama')]);
 if (infoResult.status === 'fulfilled') info = infoResult.value;
 // Javob kelguncha odam ro'yxatdan o'tgan yoki bo'limni o'qigan bo'lsa, uniki qoladi.

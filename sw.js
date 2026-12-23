@@ -1,6 +1,6 @@
 // Rasm va shriftlar telefondagi nusxadan beriladi (nomida raqami bor, eskirib qolmaydi).
 // Sahifa va kod doim yangisi olinadi, internet bo'lmasa saqlangan nusxa ochiladi.
-const CACHE = 'eko-2612230757';
+const CACHE = 'eko-2612230800';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', event => event.waitUntil((async () => {
   for (const name of await caches.keys()) if (name !== CACHE) await caches.delete(name);
