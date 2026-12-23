@@ -201,6 +201,7 @@ const MONTHS = {
   en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
 };
 
+const menu = document.getElementById('tillar'), opener = document.querySelector('.dunyo'), choices = menu.querySelectorAll('button');
 const SAVED = 'eko-til';
 let lang = 'uz';
 try { lang = localStorage.getItem(SAVED) ?? 'uz'; } catch { /* xotira yopiq: o'zbekcha ochiladi */ }
@@ -259,11 +260,29 @@ function translate() {
     if (element.isConnected) element.textContent = t(text);
     else written.delete(element);
   }
-  for (const button of document.querySelectorAll('.til button')) button.setAttribute('aria-pressed', String(button.value === lang));
+  for (const button of choices) button.setAttribute('aria-pressed', String(button.value === lang));
+  opener.querySelector('i').textContent = lang.toUpperCase();
 }
 
-for (const button of document.querySelectorAll('.til button')) {
+// Yumaloq tugma: bosilganda uchta til chiqadi. Tanlansa, boshqa joy bosilsa yoki Esc bosilsa yopiladi.
+function openMenu(open) {
+  menu.hidden = !open;
+  opener.setAttribute('aria-expanded', String(open));
+}
+opener.addEventListener('click', () => {
+  openMenu(menu.hidden);
+  if (!menu.hidden) menu.querySelector('[aria-pressed=true]').focus({ preventScroll: true });
+});
+document.addEventListener('pointerdown', event => { if (!event.target.closest('.til')) openMenu(false); });
+document.addEventListener('keydown', event => {
+  if (event.key !== 'Escape' || menu.hidden) return;
+  openMenu(false);
+  opener.focus();
+});
+for (const button of choices) {
   button.addEventListener('click', () => {
+    openMenu(false);
+    opener.focus({ preventScroll: true });
     if (button.value === lang) return;
     lang = button.value;
     try { localStorage.setItem(SAVED, lang); } catch { /* faqat shu safar ishlaydi */ }
