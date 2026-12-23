@@ -76,13 +76,24 @@ if (document.documentElement.classList.contains('qish') && !matchMedia('(prefers
   const sprites = LAYERS.map(layer => clumps.map(c => resized(c, layer.detail)));
   let W = 0, H = 0, ratio = Math.min(devicePixelRatio || 1, 1.5), flakes = [], last = 0, frames = 0, spent = 0, clock = rand(0, 100);
 
+  // Barmoq yoki sichqoncha yaqinidan o'tsa, qor shamoldek chetga uchadi.
+  const hand = { x: -999, y: -999, vx: 0, vy: 0 };
+  addEventListener('pointermove', event => {
+    if (hand.x > -999) {
+      hand.vx = Math.max(-60, Math.min(60, hand.vx * 0.6 + (event.clientX - hand.x)));
+      hand.vy = Math.max(-60, Math.min(60, hand.vy * 0.6 + (event.clientY - hand.y)));
+    }
+    hand.x = event.clientX;
+    hand.y = event.clientY;
+  }, { passive: true });
+
   function flake(z, y) {
     const layer = LAYERS[z], near = Math.random();
     return {
       layer, x: rand(-40, W + 40), y, sprite: sprites[z][Math.floor(Math.random() * 9)],
       size: layer.size[0] + (layer.size[1] - layer.size[0]) * near ** 1.5,
       speed: rand(...layer.speed), phase: rand(0, 6.3), pace: rand(0.5, 1.1),
-      angle: rand(0, 6.3), turn: rand(-0.5, 0.5), tumble: rand(0.4, 1.1),
+      vx: 0, vy: 0, angle: rand(0, 6.3), turn: rand(-0.5, 0.5), tumble: rand(0.4, 1.1),
     };
   }
   function resize(force) {
@@ -116,13 +127,22 @@ if (document.documentElement.classList.contains('qish') && !matchMedia('(prefers
     const wind = 5 * Math.sin(clock * 0.21) + 20 * Math.max(0, Math.sin(clock * 0.13) * Math.sin(clock * 0.37 + 1)) ** 2;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
+    hand.vx *= 0.8;
+    hand.vy *= 0.8;
     for (const f of flakes) {
       const { layer } = f, near = layer.sway / 13;
       f.phase += dt * f.pace;
       // Yassi parcha havoda "suzadi": yon tomonga ketganda sekinlashadi.
       const drift = Math.cos(f.phase) * layer.sway * f.pace;
-      f.x += (wind * near + drift) * dt;
-      f.y += f.speed * (1 - 0.22 * Math.cos(f.phase * 2)) * dt;
+      const dx = f.x - hand.x, dy = f.y - hand.y, close = 1 - Math.hypot(dx, dy) / 110;
+      if (close > 0) {
+        f.vx += (hand.vx * 5 + dx * 0.7) * close * dt * 9;
+        f.vy += (hand.vy * 5 + dy * 0.4) * close * dt * 9;
+      }
+      f.vx *= 1 - 1.8 * dt;
+      f.vy *= 1 - 1.8 * dt;
+      f.x += (wind * near + drift + f.vx) * dt;
+      f.y += (f.speed * (1 - 0.22 * Math.cos(f.phase * 2)) + f.vy) * dt;
       f.angle += (f.turn + drift * 0.012) * dt;
       if (f.y > H + f.size) Object.assign(f, flake(LAYERS.indexOf(layer), -f.size));
       if (f.x > W + 80) f.x = -70; else if (f.x < -80) f.x = W + 70;
