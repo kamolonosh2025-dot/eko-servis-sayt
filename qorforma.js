@@ -8,7 +8,7 @@ if (card && document.documentElement.classList.contains('qish')) {
   card.append(canvas);
   const ctx = canvas.getContext('2d');
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const SIDE = 24, ABOVE = 150, STEP = 3, FULL = 24; // chetidagi joy, tepasidagi joy, ustun eni, eng qalin qor
+  const SIDE = 24, ABOVE = innerWidth > 640 ? 72 : 42, STEP = 3, FULL = 24; // chetidagi joy, tepasidagi joy, ustun eni, eng qalin qor
   const ratio = Math.min(devicePixelRatio || 1, 2);
   let W = 0, H = 0, piles = [], flakes = [], lumps = [], last = 0, on = false;
 
@@ -106,9 +106,15 @@ if (card && document.documentElement.classList.contains('qish')) {
     ctx.fill();
     ctx.fillStyle = '#fff';
     if (!calm) for (const f of flakes) {
-      ctx.globalAlpha = Math.min(0.95, (f.y + ABOVE) / 50);
+      ctx.globalAlpha = Math.min(0.95, (f.y + ABOVE) / 30);
+      const x = f.x + Math.sin(f.p) * 5;
+      ctx.fillStyle = '#9fc0d3';
       ctx.beginPath();
-      ctx.arc(f.x + Math.sin(f.p) * 5, f.y, f.r, 0, 6.3);
+      ctx.arc(x + 0.4, f.y + 0.7, f.r + 0.4, 0, 6.3);
+      ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.beginPath();
+      ctx.arc(x, f.y, f.r, 0, 6.3);
       ctx.fill();
     }
     ctx.globalAlpha = 1;

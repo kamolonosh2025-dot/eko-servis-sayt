@@ -54,12 +54,16 @@ function clump() {
     g.fillStyle = soft;
     g.fillRect(x - r, y - r, 2 * r, 2 * r);
   };
-  for (const [x, y] of points) glow(x + 2, y + 5, 27, '70 105 135', 0.1); // soya tomoni
+  for (const [x, y] of points) glow(x + 3, y + 5, 24, '84 142 186', 0.15); // soya tomoni: oq fonda ham ko'rinadi
   for (const [x, y] of points) glow(x, y, 17, '255 255 255', 0.5);
-  g.strokeStyle = 'rgb(255 255 255 / .85)';
+  // Avval ko'kish chizig'i, ustidan oq kristall: oq fonda ham shakli bilinadi.
+  const shape = points.map(([x, y]) => [x, y, rand(13, 25)]);
+  g.strokeStyle = 'rgb(124 172 204 / .38)';
   g.lineWidth = 2;
   g.lineCap = 'round';
-  for (const [x, y] of points) crystal(g, x, y, rand(13, 25));
+  for (const [x, y, r] of shape) crystal(g, x + 1.5, y + 2, r);
+  g.strokeStyle = 'rgb(255 255 255 / .9)';
+  for (const [x, y, r] of shape) crystal(g, x, y, r);
   return c;
 }
 
