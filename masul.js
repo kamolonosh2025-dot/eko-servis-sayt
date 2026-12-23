@@ -3,6 +3,9 @@ import { $, DEMO, api, bindForm, el, formatPhone } from './common.js';
 const SETTINGS = ['haqida', 'tartib', 'tayyorlash', 'tolov', 'telefon'];
 let customers = [];
 let parol = sessionStorage.getItem('eko-parol') ?? '';
+// Parol yozilguncha skript uyg'onib, sozlamalar tayyor turadi.
+let info = api('sozlama');
+info.catch(() => {});
 const call = (action, body) => api('masul/' + action, body, parol);
 
 function show(view) {
@@ -78,8 +81,8 @@ function drawList() {
 }
 
 async function open() {
-  const [, info] = await Promise.all([load(), api('sozlama')]);
-  for (const key of SETTINGS) $(key).value = key === 'telefon' ? formatPhone(info[key]) : info[key];
+  const [, values] = await Promise.all([load(), info.catch(() => (info = api('sozlama')))]);
+  for (const key of SETTINGS) $(key).value = key === 'telefon' ? formatPhone(values[key]) : values[key];
   show('panel');
 }
 
@@ -91,7 +94,7 @@ const signIn = bindForm('kirish', { parol: 'parol' }, async values => {
 });
 const settings = bindForm('sozlama', Object.fromEntries(SETTINGS.map(k => [k, k])), async values => {
   try {
-    await call('sozlama', values);
+    info = Promise.resolve(await call('sozlama', values));
     $('saqlandi').textContent = 'Saqlandi.';
   } catch (e) {
     if (e.status === 401) onError(e);

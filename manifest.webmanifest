@@ -1,0 +1,22 @@
+{
+  "name": "Eko-Servis",
+  "short_name": "Eko-Servis",
+  "lang": "uz",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#d3e5f1",
+  "theme_color": "#0a4a27",
+  "icons": [
+    {
+      "src": "belgi-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "belgi-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

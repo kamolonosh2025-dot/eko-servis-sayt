@@ -44,6 +44,7 @@ if (document.documentElement.classList.contains('qish') && !matchMedia('(prefers
   }
   function frame(now) {
     requestAnimationFrame(frame);
+    if (document.getElementById('intro')) return; // kirish paytida telefon faqat logotipni yig'adi
     if (now - last < FRAME - 2) return;
     const gap = last ? now - last : 0;
     last = now;

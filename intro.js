@@ -1,17 +1,59 @@
-// Kirish: logotip mingga yaqin bo'lakdan yig'iladi, keyin bosh sahifadagi o'rniga boradi.
+// Kirish: logotip 10 000 bo'lakdan aylanib yig'iladi, keyin bosh sahifadagi o'rniga boradi.
+// Bo'laklarni videokarta (WebGL) harakatlantiradi, shuning uchun son ko'p bo'lsa ham telefon qiynalmaydi.
 const box = document.getElementById('intro');
 const target = document.getElementById('logo');
-const GRID = 36; // 36 x 36, bo'sh burchaklarsiz 1000 ga yaqin bo'lak
-const BUILD = 900, HOLD = 150, MOVE = 350;
+const GRID = 114; // 114 x 114 dan bo'sh burchaklar chiqarilsa, 10 000 ga yaqin bo'lak qoladi
+const BUILD = 700, MOVE = 600; // yig'ilish, keyin aylanib o'rniga borish
+const TURNS = 2;
 const ease = t => 1 - (1 - t) ** 3;
 const clamp = t => Math.min(1, Math.max(0, t));
 
 function finish() { box.remove(); target.style.visibility = ''; }
 
-// Mas'ul sahifasidan qaytganda takrorlanmaydi.
-const inside = document.referrer.startsWith(new URL('.', location.href).href);
-if (inside || matchMedia('(prefers-reduced-motion: reduce)').matches) finish();
-else play().catch(finish);
+const VERTEX = `
+attribute vec2 cell;   // logotipdagi o'rni, 0..1
+attribute vec4 chance; // yo'nalish, balandlik, uzoqlik, kechikish
+uniform vec2 screen, center;
+uniform float size, time, point, spin;
+varying vec2 uv;
+varying float shown;
+void main() {
+  float t = clamp((time - chance.w * .3) / .7, 0., 1.);
+  float e = 1. - pow(1. - t, 3.);
+  vec2 home = (cell - .5) * size;
+  // Bo'laklar ekran chetlaridan uchib keladi, butun rasm esa tekis aylanadi.
+  float a = chance.x * 6.283, far = length(screen) * (.35 + chance.z * .25);
+  vec2 p = mix(vec2(cos(a), sin(a)) * far, home, e);
+  vec2 at = center + vec2(p.x * cos(spin) - p.y * sin(spin), p.x * sin(spin) + p.y * cos(spin));
+  gl_Position = vec4(at.x / screen.x * 2. - 1., 1. - at.y / screen.y * 2., 0., 1.);
+  gl_PointSize = point * mix(.6, 1., e);
+  uv = cell;
+  shown = .35 + .65 * e;
+}`;
+const FRAGMENT = `
+precision mediump float;
+uniform sampler2D logo;
+uniform float piece, turn;
+varying vec2 uv;
+varying float shown;
+void main() {
+  vec2 d = (gl_PointCoord - .5) * piece;
+  gl_FragColor = texture2D(logo, uv + vec2(d.x * cos(turn) + d.y * sin(turn), d.y * cos(turn) - d.x * sin(turn))) * shown;
+}`;
+
+function program(gl) {
+  const p = gl.createProgram();
+  for (const [type, source] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]]) {
+    const shader = gl.createShader(type);
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    gl.attachShader(p, shader);
+  }
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  gl.useProgram(p);
+  return p;
+}
 
 async function play() {
   const image = new Image();
@@ -24,71 +66,82 @@ async function play() {
   await image.decode();
   clearTimeout(slow);
   if (stopped) return;
-  setTimeout(stop, BUILD + HOLD + MOVE + 1500);
+  setTimeout(stop, BUILD + MOVE + 3000);
 
   const back = box.querySelector('i');
   const canvas = box.querySelector('canvas');
-  const ctx = canvas.getContext('2d');
-  const ratio = Math.min(devicePixelRatio || 1, innerWidth > 900 ? 1.25 : 2);
+  const ratio = Math.min(devicePixelRatio || 1, 2);
   const W = innerWidth, H = innerHeight;
   canvas.width = W * ratio;
   canvas.height = H * ratio;
-  ctx.scale(ratio, ratio);
+  const gl = canvas.getContext('webgl', { antialias: false, depth: false });
+  if (!gl) return stop(); // juda eski telefon: sayt kirishsiz ochiladi
 
-  const size = Math.min(W * 0.86, H * 0.7, 520);
-  const left = (W - size) / 2, top = (H - size) / 2;
-  const cell = size / GRID, source = image.naturalWidth / GRID;
-
+  // Logotipning bo'sh burchaklariga bo'lak kerak emas.
   const probe = document.createElement('canvas');
   probe.width = probe.height = GRID;
   const small = probe.getContext('2d');
   small.drawImage(image, 0, 0, GRID, GRID);
   const alpha = small.getImageData(0, 0, GRID, GRID).data;
-
-  const pieces = [];
+  const data = [];
   for (let row = 0; row < GRID; row++) for (let col = 0; col < GRID; col++) {
-    if (!alpha[(row * GRID + col) * 4 + 3]) continue;
-    const angle = Math.random() * Math.PI * 2;
-    const far = Math.max(W, H) * (0.35 + Math.random() * 0.45);
-    const x = left + (col + 0.5) * cell, y = top + (row + 0.5) * cell;
-    pieces.push({
-      col, row, x, y,
-      fromX: W / 2 + Math.cos(angle) * far, fromY: H / 2 + Math.sin(angle) * far,
-      turn: (Math.random() - 0.5) * 8,
-      delay: Math.random() * 0.4,
-    });
+    if (alpha[(row * GRID + col) * 4 + 3]) data.push((col + 0.5) / GRID, (row + 0.5) / GRID, Math.random(), Math.random(), Math.random(), Math.random());
   }
-  box.dataset.bolaklar = pieces.length;
+  const count = data.length / 6;
+  box.dataset.bolaklar = count;
+
+  const p = program(gl);
+  const at = name => gl.getUniformLocation(p, name);
+  gl.viewport(0, 0, canvas.width, canvas.height);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW);
+  for (const [name, length, offset] of [['cell', 2, 0], ['chance', 4, 8]]) {
+    const place = gl.getAttribLocation(p, name);
+    gl.enableVertexAttribArray(place);
+    gl.vertexAttribPointer(place, length, gl.FLOAT, false, 24, offset);
+  }
+  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
+  for (const side of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, side, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  gl.uniform2f(at('screen'), W, H);
+  const uniform = { center: at('center'), size: at('size'), time: at('time'), point: at('point'), piece: at('piece'), spin: at('spin'), turn: at('turn') };
+
+  const size = Math.min(W * 0.86, H * 0.7, 520);
+  const place = target.getBoundingClientRect();
+  const to = place.width ? { x: place.left + place.width / 2, y: place.top + place.height / 2, size: place.width } : { x: W / 2, y: H / 2, size };
   target.style.visibility = 'hidden';
 
-  let start;
+  let last, time = 0;
   requestAnimationFrame(function frame(now) {
     if (stopped) return;
-    start ??= now;
-    const time = now - start;
-    ctx.clearRect(0, 0, W, H);
-    if (time < BUILD) {
-      for (const p of pieces) {
-        const t = ease(clamp((time / BUILD - p.delay) / 0.6));
-        ctx.save();
-        ctx.globalAlpha = 0.25 + 0.75 * t;
-        ctx.translate(p.fromX + (p.x - p.fromX) * t, p.fromY + (p.y - p.fromY) * t);
-        ctx.rotate(p.turn * (1 - t));
-        ctx.drawImage(image, p.col * source, p.row * source, source, source, -cell / 2, -cell / 2, cell + 0.5, cell + 0.5);
-        ctx.restore();
-      }
-    } else {
-      const t = ease(clamp((time - BUILD - HOLD) / MOVE));
-      const place = target.getBoundingClientRect();
-      const visible = place.width > 0;
-      const to = visible ? place : { left, top, width: size };
-      const width = size + (to.width - size) * t;
-      if (!visible) ctx.globalAlpha = 1 - t;
-      ctx.drawImage(image, left + (to.left - left) * t, top + (to.top - top) * t, width, width);
-      ctx.globalAlpha = 1;
-      back.style.opacity = 1 - t;
-      if (t === 1) { stop(); return; }
-    }
+    // Telefon band bo'lib qolsa, bo'laklar sakrab ketmaydi.
+    time += Math.min(34, now - (last ?? now));
+    last = now;
+    const move = ease(clamp((time - BUILD) / MOVE));
+    const spin = (ease(clamp(time / (BUILD + MOVE))) - 1) * TURNS * 2 * Math.PI;
+    if (move === 1) { stop(); return; }
+    const width = size + (to.size - size) * move;
+    // Bo'lak biroz katta olinadi, aylanayotgan logotipda tirqish ko'rinmaydi.
+    const point = Math.ceil(width / GRID * ratio * 1.42) + 1;
+    gl.uniform2f(uniform.center, W / 2 + (to.x - W / 2) * move, H / 2 + (to.y - H / 2) * move);
+    gl.uniform1f(uniform.size, width);
+    gl.uniform1f(uniform.time, clamp(time / BUILD));
+    gl.uniform1f(uniform.point, point);
+    gl.uniform1f(uniform.piece, point / (width * ratio));
+    gl.uniform1f(uniform.spin, spin);
+    gl.uniform1f(uniform.turn, spin);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.drawArrays(gl.POINTS, 0, count);
+    back.style.opacity = 1 - move;
     requestAnimationFrame(frame);
   });
 }
+
+// Mas'ul sahifasidan qaytganda takrorlanmaydi.
+const inside = document.referrer.startsWith(new URL('.', location.href).href);
+if (inside || matchMedia('(prefers-reduced-motion: reduce)').matches) finish();
+else play().catch(finish);

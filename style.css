@@ -100,12 +100,12 @@ ol.qadam b{display:block;font-size:18px}
 .nus{align-items:center;margin:0 0 16px}.nus p{margin:0}
 @media(max-width:640px){ol.qadam{grid-template-columns:minmax(0,1fr);gap:18px}ol.qadam li{display:grid;grid-template-columns:40px 1fr;column-gap:14px}ol.qadam li::before{grid-row:1/3;margin:0}}
 
-/* Logotip tanga kabi aylanadi. Orqa tomonida ham shu rasm turadi, yozuv teskari ko'rinmaydi. */
-.aylan{position:relative;transform-style:preserve-3d;animation:aylan 9s linear infinite}
-.aylan img{display:block;width:100%;height:auto;backface-visibility:hidden}
-.aylan img+img{position:absolute;inset:0;transform:rotateY(180deg)}
-body:has(#intro) .aylan{animation:none}
-@keyframes aylan{from{transform:perspective(900px) rotateY(0)}to{transform:perspective(900px) rotateY(360deg)}}
+/* Logotip tekis aylanadi, ortidagi barglar halqasi teskari tomonga. */
+.aylan{position:relative}
+.aylan img{position:relative;display:block;width:100%;height:auto;animation:aylan 45s linear infinite}
+.aylan::before{content:"";position:absolute;inset:-7%;background:url(halqa.svg) center/100% no-repeat;animation:aylan 60s linear infinite reverse}
+body:has(#intro) :is(.aylan img,.aylan::before,.bulut i){animation:none}
+@keyframes aylan{to{transform:rotate(360deg)}}
 .bulut{display:none}
 .qish .bulut{display:block;position:relative;z-index:1;height:78px;margin-bottom:-78px;overflow:hidden;pointer-events:none}
 .bulut i{position:absolute;top:0;left:0;height:78px;width:calc(100% + 636px);background:url(bulut.svg) 0 0/636px 78px repeat-x;animation:bulut 45s linear infinite}
@@ -113,4 +113,9 @@ body:has(#intro) .aylan{animation:none}
 .qish main>section>.hero{padding-top:56px}
 .qish main>section:not(#v-bosh)>div{padding-top:84px}
 @media(prefers-color-scheme:dark){.bulut i{opacity:.75}}
-@media(prefers-reduced-motion:reduce){.aylan,.bulut i{animation:none}}
+@media(prefers-reduced-motion:reduce){.aylan img,.aylan::before,.bulut i{animation:none}}
+main>section>div:not(.hero){animation:ochilish .22s ease-out}
+@keyframes ochilish{from{opacity:0}}
+button:active,.btn:active{transform:scale(.97)}
+#eslatma{margin-bottom:20px}
+@media(prefers-reduced-motion:reduce){main>section>div:not(.hero){animation:none}}

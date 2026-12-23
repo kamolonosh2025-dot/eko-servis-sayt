@@ -69,3 +69,6 @@ export function bindForm(name, fields, submit) {
 }
 
 if ($('sinov')) $('sinov').hidden = !DEMO;
+
+// Rasm va shriftlar telefonda saqlanadi, keyingi safar sayt tezroq ochiladi.
+navigator.serviceWorker?.register('sw.js').catch(() => {});
