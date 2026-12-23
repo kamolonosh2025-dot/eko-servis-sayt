@@ -43,7 +43,7 @@ function customerRow(c) {
   where.append(el('small', '', c.hudud));
 
   const actions = el('div', 'act');
-  const move = action(c.keyin ? "Bugunga o'tkazish" : "Ertaga o'tkazish", 'alt', async () => { await call('kun', { id: c.id }); await load(); });
+  const move = action(c.keyin ? "Bugunga o'tkazish" : "Ertaga o'tkazish", 'alt', async () => { await call('kun', { id: c.id }); c.keyin = 1 - c.keyin; drawList(); });
   const remove = action("O'chirish", 'alt bad', async button => {
     // Tasodifiy bosishdan saqlash uchun o'chirish ikki bosishda bajariladi.
     if (!button.dataset.sure) {
@@ -53,19 +53,24 @@ function customerRow(c) {
       return;
     }
     await call('ochirish', { id: c.id });
-    await load();
+    customers = customers.filter(x => x !== c);
+    drawList();
   });
   actions.append(move, remove);
   row.append(who, where, el('span', '', c.keyin ? 'Ertaga' : 'Bugun'), actions);
   return row;
 }
 
-function drawList() {
+function visible() {
   const q = $('q').value.trim().toLowerCase();
   const digits = q.replace(/[\s+()-]/g, '');
   const day = $('kf').value;
-  const found = customers.filter(c => (day === '' || c.keyin === Number(day))
+  return customers.filter(c => (day === '' || c.keyin === Number(day))
     && ([c.ism, c.hudud, c.manzil].join(' ').toLowerCase().includes(q) || (/^\d+$/.test(digits) && c.tel.includes(digits))));
+}
+
+function drawList() {
+  const found = visible();
   const today = customers.filter(c => c.keyin === 0).length;
   $('mp').textContent = `Jami ${customers.length} ta manzil. Bugun ${today} tasidan, ertaga ${customers.length - today} tasidan chiqindi olib ketiladi.`;
   $('ml').replaceChildren(...(found.length ? found.map(customerRow)
@@ -73,8 +78,7 @@ function drawList() {
 }
 
 async function open() {
-  await load();
-  const info = await api('sozlama');
+  const [, info] = await Promise.all([load(), api('sozlama')]);
   for (const key of SETTINGS) $(key).value = key === 'telefon' ? formatPhone(info[key]) : info[key];
   show('panel');
 }
@@ -95,6 +99,16 @@ const settings = bindForm('sozlama', Object.fromEntries(SETTINGS.map(k => [k, k]
   }
 });
 settings.addEventListener('input', () => { $('saqlandi').textContent = ''; });
+// Ro'yxatni xodimlarga Telegram orqali yuborish uchun.
+$('nusxa').onclick = async () => {
+  const list = visible();
+  const text = list.map((c, i) => `${i + 1}. ${c.hudud}, ${c.manzil}\n${c.ism}, ${formatPhone(c.tel)}`).join('\n\n');
+  try {
+    if (!list.length) throw 0;
+    await navigator.clipboard.writeText(text);
+    $('nusxalandi').textContent = list.length + ' ta manzil nusxalandi.';
+  } catch { $('nusxalandi').textContent = list.length ? "Nusxalab bo'lmadi." : "Ro'yxat bo'sh."; }
+};
 $('q').oninput = $('kf').onchange = drawList;
 $('chiqish').onclick = () => onError({ status: 401 });
 

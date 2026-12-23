@@ -2,7 +2,7 @@
 const box = document.getElementById('intro');
 const target = document.getElementById('logo');
 const GRID = 36; // 36 x 36, bo'sh burchaklarsiz 1000 ga yaqin bo'lak
-const BUILD = 1900, HOLD = 350, MOVE = 550;
+const BUILD = 900, HOLD = 150, MOVE = 350;
 const ease = t => 1 - (1 - t) ** 3;
 const clamp = t => Math.min(1, Math.max(0, t));
 
@@ -20,15 +20,16 @@ async function play() {
   const stop = () => { stopped = true; finish(); };
   box.addEventListener('click', stop);
   // Internet sekin bo'lsa odam logotipni kutib qolmaydi.
-  const slow = setTimeout(stop, 2500);
+  const slow = setTimeout(stop, 1500);
   await image.decode();
   clearTimeout(slow);
   if (stopped) return;
   setTimeout(stop, BUILD + HOLD + MOVE + 1500);
 
+  const back = box.querySelector('i');
   const canvas = box.querySelector('canvas');
   const ctx = canvas.getContext('2d');
-  const ratio = Math.min(devicePixelRatio || 1, 2);
+  const ratio = Math.min(devicePixelRatio || 1, innerWidth > 900 ? 1.25 : 2);
   const W = innerWidth, H = innerHeight;
   canvas.width = W * ratio;
   canvas.height = H * ratio;
@@ -54,7 +55,7 @@ async function play() {
       col, row, x, y,
       fromX: W / 2 + Math.cos(angle) * far, fromY: H / 2 + Math.sin(angle) * far,
       turn: (Math.random() - 0.5) * 8,
-      delay: Math.random() * 0.45,
+      delay: Math.random() * 0.4,
     });
   }
   box.dataset.bolaklar = pieces.length;
@@ -68,7 +69,7 @@ async function play() {
     ctx.clearRect(0, 0, W, H);
     if (time < BUILD) {
       for (const p of pieces) {
-        const t = ease(clamp((time / BUILD - p.delay) / 0.55));
+        const t = ease(clamp((time / BUILD - p.delay) / 0.6));
         ctx.save();
         ctx.globalAlpha = 0.25 + 0.75 * t;
         ctx.translate(p.fromX + (p.x - p.fromX) * t, p.fromY + (p.y - p.fromY) * t);
@@ -85,7 +86,7 @@ async function play() {
       if (!visible) ctx.globalAlpha = 1 - t;
       ctx.drawImage(image, left + (to.left - left) * t, top + (to.top - top) * t, width, width);
       ctx.globalAlpha = 1;
-      box.style.backgroundColor = `rgb(238 248 226 / ${1 - t})`;
+      back.style.opacity = 1 - t;
       if (t === 1) { stop(); return; }
     }
     requestAnimationFrame(frame);

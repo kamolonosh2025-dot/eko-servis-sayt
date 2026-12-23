@@ -1,4 +1,4 @@
-import { $, api, bindForm, el, formatPhone } from './common.js';
+import { $, DEMO, api, bindForm, el, formatPhone } from './common.js';
 
 const VIEWS = ['bosh', 'royxat', 'tanishuv'];
 const SECTIONS = [
@@ -10,8 +10,32 @@ const SECTIONS = [
 const WEEKDAYS = ['Yakshanba', 'Dushanba', 'Seshanba', 'Chorshanba', 'Payshanba', 'Juma', 'Shanba'];
 const MONTHS = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'];
 
-let me = null;
-let info = {};
+// Oxirgi ma'lumot telefonda saqlanadi: sahifa darhol ochiladi, jadvaldan yangisi keyin keladi.
+const SAVED = 'eko-saqlangan';
+let saved = {};
+if (!DEMO) try { saved = JSON.parse(localStorage.getItem(SAVED)) ?? {}; } catch { /* xotira yopiq */ }
+let me = saved.me ?? null;
+let info = saved.info ?? {};
+let changed = false; // odam jadvaldan javob kelguncha biror narsa qildimi
+
+function save() {
+  if (!DEMO) try { localStorage.setItem(SAVED, JSON.stringify({ me: me && { ...me, kalit: undefined }, info })); } catch { /* xotira yopiq */ }
+}
+
+const DAY = 864e5;
+const todayMs = () => Math.floor((Date.now() + 5 * 3600e3) / DAY) * DAY;
+// Saqlangan kunlar eskirgan bo'lsa, 2 kunlik qadam bilan bugungacha suriladi.
+function days() {
+  let first = Date.parse(me.kunlar[0]);
+  while (first < todayMs()) first += 2 * DAY;
+  return [0, 2, 4, 6].map(k => new Date(first + k * DAY).toISOString().slice(0, 10));
+}
+function nextText() {
+  const [first] = days();
+  const d = new Date(first);
+  const left = (d - todayMs()) / DAY;
+  return `Keyingi olib ketish: ${['bugun', 'ertaga'][left] ?? WEEKDAYS[d.getUTCDay()].toLowerCase()}, ${d.getUTCDate()}-${MONTHS[d.getUTCMonth()]}`;
+}
 
 function dayCard(iso) {
   const d = new Date(iso + 'T00:00:00Z');
@@ -34,14 +58,18 @@ function sectionRow([key, title, base]) {
     button.type = 'button';
     button.setAttribute('aria-label', title + ": o'qib chiqdim");
     button.onclick = async () => {
-      button.disabled = true;
+      // Belgi darhol qo'yiladi, jadvalga keyin yoziladi.
+      changed = true;
+      me.oqilgan.push(key);
+      draw();
+      ($('tl').querySelector('button') ?? $('th')).focus();
       try {
-        me = await api('oqildi', { bolim: key });
-        draw();
-        ($('tl').querySelector('button') ?? $('th')).focus();
+        await api('oqildi', { bolim: key });
+        save();
       } catch (e) {
-        if (e.status === 401) { me = null; go('royxat'); return; }
-        button.disabled = false;
+        if (e.status === 401) { me = null; save(); go('royxat'); return; }
+        me.oqilgan = me.oqilgan.filter(k => k !== key);
+        draw();
         $('tp').textContent = e.xato;
       }
     };
@@ -68,9 +96,11 @@ function draw() {
   $('th').textContent = me ? 'Xush kelibsiz, ' + me.ism : 'Eko servis bilan tanishuv';
   $('jad').hidden = $('jarayon').hidden = !me;
   $('t-royxat').hidden = !!me;
+  $('keyingi-bosh').hidden = !me;
   if (me) {
     const read = visible.filter(([key]) => me.oqilgan.includes(key)).length;
-    $('kun').replaceChildren(...me.kunlar.map(dayCard));
+    $('kun').replaceChildren(...days().map(dayCard));
+    $('keyingi').textContent = $('keyingi-bosh').textContent = nextText();
     $('joy').textContent = 'Manzil: ' + me.hudud + ', ' + me.manzil;
     $('tp').textContent = visible.length + " bo'limdan " + read + " tasi o'qildi.";
     $('tb').style.width = (read / visible.length) * 100 + '%';
@@ -94,14 +124,40 @@ addEventListener('hashchange', () => { draw(); scrollTo(0, 0); });
 
 const signUp = bindForm('royxat', { ism: 'ism', tel: 'tel', hudud: 'hudud', manzil: 'manzil' }, async values => {
   me = await api('royxat', values);
+  changed = true;
+  save();
   signUp.reset();
   go('tanishuv');
 });
+
+// Raqam yozilayotganda +998 90 123 45 67 ko'rinishiga keladi.
+$('tel').addEventListener('input', event => {
+  const input = event.target;
+  if (event.inputType?.startsWith('delete') || input.selectionStart !== input.value.length) return;
+  let digits = input.value.replace(/\D/g, '');
+  if (input.value.trim().startsWith('+') && '998'.startsWith(digits)) return;
+  if (digits.startsWith('998')) digits = digits.slice(3);
+  if (digits.length > 9) return;
+  const [, a, b, c, d] = digits.match(/^(\d{0,2})(\d{0,3})(\d{0,2})(\d{0,2})$/);
+  input.value = ['+998', a, b, c, d].filter(Boolean).join(' ');
+});
+
+$('ulash').onclick = async () => {
+  const url = new URL('.', location.href).href;
+  try {
+    if (navigator.share) await navigator.share({ title: 'Eko-Servis', text: "Chiqindini har 2 kunda eshik oldidan olib ketishadi. Ro'yxatdan o'ting:", url });
+    else { await navigator.clipboard.writeText(url); $('ulash').textContent = 'Havola nusxalandi'; }
+  } catch { /* odam ulashishni bekor qildi */ }
+};
 
 // Sahifa darhol chiqadi, jadvaldagi ma'lumot kelganda yangilanadi.
 draw();
 const [meResult, infoResult] = await Promise.allSettled([api('men'), api('sozlama')]);
 if (infoResult.status === 'fulfilled') info = infoResult.value;
-// Javob kelguncha odam ro'yxatdan o'tib bo'lgan bo'lishi mumkin.
-if (meResult.status === 'fulfilled') me ??= meResult.value;
+// Javob kelguncha odam ro'yxatdan o'tgan yoki bo'limni o'qigan bo'lsa, uniki qoladi.
+if (!changed) {
+  if (meResult.status === 'fulfilled') me = meResult.value;
+  else if (meResult.reason.status === 401) me = null;
+}
+save();
 draw();

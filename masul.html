@@ -5,15 +5,24 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Eko servis, mas'ul sahifasi</title>
 <meta name="robots" content="noindex">
+<script>document.documentElement.classList.toggle('qish', [11, 0, 1].includes(new Date().getMonth()));</script>
+<link rel="preload" href="fonts/golos-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/unbounded-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preconnect" href="https://script.google.com" crossorigin>
+<link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
+<link rel="modulepreload" href="common.js">
+<link rel="modulepreload" href="config.js">
 <link rel="icon" href="favicon.png">
 <link rel="stylesheet" href="style.css">
 <script type="module" src="masul.js"></script>
+<script type="module" src="qor.js"></script>
 </head>
 <body>
+<canvas id="qor" aria-hidden="true"></canvas>
 <p class="demo" id="sinov" hidden>Sinov rejimi: ma'lumot faqat shu telefonda saqlanadi. Haqiqiy raqamingizni yozmang.</p>
 <header><a class="logo" href="index.html" aria-label="Eko-Servis"><img src="logo-kichik.webp" alt="" width="48" height="48"><span><b>EKO</b>-SERVIS</span></a></header>
 <main>
-<section id="v-kirish" hidden><div class="yon"><img class="belgi" src="logo.webp" alt="" width="760" height="760"><div><h2>Mas'ul uchun kirish</h2><form id="f-kirish" novalidate>
+<section id="v-kirish" hidden><div class="yon"><img class="belgi" src="logo.webp" alt="" width="640" height="640"><div><h2>Mas'ul uchun kirish</h2><form id="f-kirish" novalidate>
 <div><label for="parol">Parol</label><input id="parol" type="password" autocomplete="current-password" aria-describedby="e-parol"><p class="e" id="e-parol"></p></div>
 <div><button>Kirish</button><p class="e" id="e-kirish" role="alert"></p></div></form></div></div></section>
 <section id="v-panel" hidden><div><div class="top"><h2>Ro'yxatdan o'tganlar</h2><button class="alt" id="chiqish" type="button">Chiqish</button></div><p id="mp" aria-live="polite"></p>
@@ -26,7 +35,7 @@
 <div><label for="telefon">Aloqa telefoni</label><input id="telefon" type="tel" placeholder="+998 90 123 45 67" aria-describedby="e-telefon"><p class="e" id="e-telefon"></p></div>
 <div><button>Saqlash</button><p id="saqlandi" role="status"></p><p class="e" id="e-sozlama" role="alert"></p></div></form></details>
 <div class="kf"><label for="kf">Olib ketish kuni</label><select id="kf"><option value="">Hammasi</option><option value="0">Bugun</option><option value="1">Ertaga</option></select></div>
-<label for="q">Ism, telefon yoki manzil bo'yicha qidirish</label><input id="q" type="search" enterkeyhint="search"><p class="e" id="e-panel" role="alert"></p><div id="ml"></div></div></section>
+<label for="q">Ism, telefon yoki manzil bo'yicha qidirish</label><input id="q" type="search" enterkeyhint="search"><p class="e" id="e-panel" role="alert"></p><div class="bot nus"><button class="alt" id="nusxa" type="button">Ro'yxatni nusxalash</button><p id="nusxalandi" role="status"></p></div><div id="ml"></div></div></section>
 </main>
 </body>
 </html>
