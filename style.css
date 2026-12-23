@@ -85,7 +85,7 @@ form button,.hero .btn,.bot .btn,.bot button,.t button{width:100%;justify-conten
 @media(max-width:640px){.yon .belgi{order:0}}
 
 :root{--osmon:#eef8e2}
-.qish{--bg:light-dark(#d3e5f1,#10211a);--line:light-dark(#b4cddc,#355045);--osmon:linear-gradient(#a5cde2,#d3e8f2)}
+.qish{--bg:light-dark(#bdd5e3,#10211a);--line:light-dark(#b4cddc,#355045);--osmon:linear-gradient(#86adc6,#bdd5e3)}
 #qor{position:fixed;top:0;left:0;width:100%;height:100vh;height:100lvh;z-index:5;pointer-events:none;display:none}
 .qish #qor{display:block}
 .qish :is(header,footer)>*,.qish .hero>div:not(.katta),.qish main>section>div:not(.hero){position:relative;z-index:6}
@@ -103,13 +103,13 @@ ol.qadam b{display:block;font-size:18px}
 /* Logotip tekis aylanadi, ortidagi barglar halqasi teskari tomonga. */
 .aylan{position:relative}
 .aylan img{position:relative;display:block;width:100%;height:auto;animation:aylan 12s linear infinite}
-.aylan::before{content:"";position:absolute;inset:-7%;background:url(halqa.svg?v=2612230752) center/100% no-repeat;animation:aylan 18s linear infinite reverse}
+.aylan::before{content:"";position:absolute;inset:-7%;background:url(halqa.svg?v=2612230757) center/100% no-repeat;animation:aylan 18s linear infinite reverse}
 body:has(#intro) :is(.aylan img,.aylan::before,.bulut i){animation:none}
 @keyframes aylan{to{transform:rotate(360deg)}}
 .bulut{display:none}
 .qish .bulut{display:block;position:relative;z-index:1;height:78px;margin-bottom:-78px;overflow:hidden;pointer-events:none}
-.bulut i{position:absolute;top:0;left:0;height:78px;width:calc(100% + 636px);background:url(bulut.svg?v=2612230752) 0 0/636px 78px repeat-x;animation:bulut 45s linear infinite}
-@keyframes bulut{to{transform:translateX(-636px)}}
+.bulut i{position:absolute;top:0;left:0;height:70px;width:calc(100% + 630px);background:url(bulut.svg?v=2612230757) 0 0/630px 77px repeat-x;animation:bulut 45s linear infinite}
+@keyframes bulut{to{transform:translateX(-630px)}}
 .qish main>section>.hero{padding-top:56px}
 .qish main>section:not(#v-bosh)>div{padding-top:84px}
 @media(prefers-color-scheme:dark){.bulut i{opacity:.75}}
