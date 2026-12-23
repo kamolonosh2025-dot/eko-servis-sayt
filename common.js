@@ -1,4 +1,4 @@
-import { API_URL } from './config.js?v=2612230800';
+import { API_URL } from './config.js?v=261223080327';
 
 export const $ = id => document.getElementById(id);
 
@@ -21,7 +21,7 @@ const token = {
 
 // parol faqat mas'ul so'rovlarida yuboriladi.
 export async function api(amal, body = {}, parol) {
-  if (DEMO) return (await import('./demo.js?v=2612230800')).demo(amal, body);
+  if (DEMO) return (await import('./demo.js?v=261223080327')).demo(amal, body);
   if (amal === 'men' && !token.get()) throw { status: 401 };
   let answer;
   try {
@@ -70,5 +70,26 @@ export function bindForm(name, fields, submit) {
 
 if ($('sinov')) $('sinov').hidden = !DEMO;
 
+// Yangi versiya chiqqan bo'lsa, sahifa o'zi yangilanadi. Odam biror narsa yozayotgan bo'lsa, xalaqit bermaydi.
+const VERSION = document.documentElement.dataset.versiya;
+async function refresh() {
+  try {
+    const { versiya } = await (await fetch('versiya.json?' + Date.now(), { cache: 'no-store' })).json();
+    const busy = [...document.querySelectorAll('input,textarea')].some(input => input.value);
+    if (!versiya || versiya === VERSION || busy || sessionStorage.getItem('eko-versiya') === versiya) return;
+    sessionStorage.setItem('eko-versiya', versiya); // bitta versiya uchun faqat bir marta
+    await fetch(location.pathname, { cache: 'reload' }); // brauzerdagi eski nusxa almashtiriladi
+    location.reload();
+  } catch { /* internet yo'q yoki xotira yopiq */ }
+}
+if (VERSION) {
+  refresh();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+  setInterval(() => { if (!document.hidden) refresh(); }, 60000);
+}
+
 // Rasm va shriftlar telefonda saqlanadi, keyingi safar sayt tezroq ochiladi.
-navigator.serviceWorker?.register('sw.js').catch(() => {});
+if (navigator.serviceWorker) {
+  navigator.serviceWorker.addEventListener('message', event => event.ports[0]?.postMessage(VERSION));
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
