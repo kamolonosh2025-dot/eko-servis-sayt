@@ -1,7 +1,7 @@
 // "Narxni bilish": butun ekranli qisqa yangilik. Ekranga bosilsa, darhol narxga o'tadi.
-import { $ } from './common.js?v=261223111357';
-import { NARX } from './config.js?v=261223111357';
-import { t, write } from './til.js?v=261223111357';
+import { $ } from './common.js?v=261223115639';
+import { NARX } from './config.js?v=261223115639';
+import { t, write } from './til.js?v=261223115639';
 
 const box = $('narx'), canvas = box.querySelector('canvas'), ctx = canvas.getContext('2d');
 const line = box.querySelector('.gap'), sum = box.querySelector('.summa');
@@ -38,7 +38,7 @@ showPrice();
 document.addEventListener('til', showPrice);
 
 function size() {
-  const ratio = Math.min(devicePixelRatio || 1, 2);
+  const ratio = Math.min(devicePixelRatio || 1, 3);
   W = innerWidth;
   H = innerHeight;
   canvas.width = W * ratio;

@@ -9,7 +9,7 @@ if (card && document.documentElement.classList.contains('qish')) {
   const ctx = canvas.getContext('2d');
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const SIDE = 24, ABOVE = innerWidth > 640 ? 72 : 42, STEP = 3, FULL = 24; // chetidagi joy, tepasidagi joy, ustun eni, eng qalin qor
-  const ratio = Math.min(devicePixelRatio || 1, 2);
+  const ratio = Math.min(devicePixelRatio || 1, 3);
   let W = 0, H = 0, piles = [], flakes = [], lumps = [], last = 0, on = false;
 
   // Chetlarda va notekis joylarda qor yupqaroq turadi.

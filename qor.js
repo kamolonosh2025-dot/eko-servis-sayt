@@ -3,7 +3,7 @@
 // Parchalar oldindan chizib qo'yiladi va to'g'ridan-to'g'ri piksellarga ko'chiriladi: videokartasiz kompyuterda ham qotmaydi.
 const canvas = document.getElementById('qor');
 const FRAME = 1000 / 30;
-const MAX_PIXELS = 1.1e6; // qor tuvalining eng katta o'lchami: katta ekranda ham kompyuter qiynalmaydi
+const MAX_PIXELS = 1.8e6; // qor tuvalining eng katta o'lchami: katta ekranda ham kompyuter qiynalmaydi
 const rand = (a, b) => a + Math.random() * (b - a);
 
 // Uzoqdagi qor mayda va sekin; yaqindagisi yirikroq va tezroq. Hammasi mayda, lekin juda ko'p.
@@ -60,7 +60,7 @@ function clump() {
 // Mayda parcha: oppoq yumshoq zarra, pasti ko'kish. Oq fonda ham, ko'k osmonda ham ko'rinadi.
 function dot() {
   const [c, g] = sheet(48);
-  for (const [x, y, r, color, core] of [[24.5, 26, 21, '104 160 202', 0.35], [23.5, 22, 19, '255 255 255', 0.68]]) {
+  for (const [x, y, r, color, core] of [[24.5, 26, 21, '104 160 202', 0.35], [23.5, 22, 19, '255 255 255', 0.82]]) {
     const fill = g.createRadialGradient(x, y, 0, x, y, r);
     fill.addColorStop(0, `rgb(${color})`);
     fill.addColorStop(core, `rgb(${color} / .95)`);
@@ -110,13 +110,14 @@ if (document.documentElement.classList.contains('qish')) {
 
   // Qorga aralash mayda yomg'ir: yarim shaffof, sal qiya chiziqlar.
   const rain = Array.from({ length: Math.min(110, Math.max(45, Math.round(innerWidth / 12))) }, () => ({ x: Math.random(), y: Math.random(), near: Math.random() }));
-  function drawRain(wind, dt) {
+  function drawRain(wind, dt, read) {
     const vx = 38 + wind * 2.4;
     for (const drop of rain) {
       const vy = 430 + 330 * drop.near, color = drop.near < 0.6 ? 0x4ca88654 : 0x6ba27e4a; // ABGR
       drop.x += vx * dt / W;
       drop.y += vy * dt / H;
       if (drop.y > 1.03) { drop.y = -0.03; drop.x = Math.random() * 1.1 - 0.1; }
+      if (read > 0.2 + drop.near * 0.6) continue;
       const long = Math.round(vy * (0.018 + 0.012 * drop.near) * ratio), wide = ratio > 1.4 ? 2 : 1;
       for (let i = 0, x = drop.x * w, y = Math.round(drop.y * h); i < long; i++, y--, x -= vx / vy) {
         if (y < 0 || y >= h || x < 0 || x >= w - 2) continue;
@@ -139,7 +140,7 @@ if (document.documentElement.classList.contains('qish')) {
   function flake(z, y) {
     const layer = LAYERS[z], step = Math.floor(Math.random() ** 1.3 * sprites[z].length), shapes = sprites[z][step].length;
     return {
-      z, layer, x: rand(-20, W + 20), y, step, shape: Math.floor(Math.random() * shapes),
+      z, layer, rest: Math.random() < 0.6 ? rand(0.2, 0.9) : Infinity, x: rand(-20, W + 20), y, step, shape: Math.floor(Math.random() * shapes),
       speed: rand(...layer.speed), phase: rand(0, 6.3), pace: rand(0.5, 1.1), vx: 0, vy: 0, angle: rand(0, TURNS), turn: rand(-1.4, 1.4),
     };
   }
@@ -149,7 +150,7 @@ if (document.documentElement.classList.contains('qish')) {
     const before = ratio;
     W = innerWidth;
     H = canvas.offsetHeight;
-    ratio = Math.min(devicePixelRatio || 1, 2, Math.sqrt(MAX_PIXELS / (W * H))) * quality;
+    ratio = Math.min(devicePixelRatio || 1, 3, Math.sqrt(MAX_PIXELS / (W * H))) * quality;
     w = canvas.width = Math.round(W * ratio);
     h = canvas.height = Math.round(H * ratio);
     image = ctx.createImageData(w, h);
@@ -189,7 +190,9 @@ if (document.documentElement.classList.contains('qish')) {
     // Shabada to'xtamaydi, kuchi sezilar-sezilmas o'zgarib turadi.
     const wind = calm ? 0 : 15 + 6 * Math.sin(clock * 0.19) + 4 * Math.sin(clock * 0.47 + 2) + 2 * Math.sin(clock * 1.1);
     pixels.fill(0);
-    if (!calm) drawRain(wind, dt);
+    // Qor va yomg'irning asosiy joyi tepada. Pastda, matn o'qiladigan joyda, qor siyrak va yomg'irsiz: ko'z charchamaydi.
+    const read = scrollY / H;
+    if (!calm) drawRain(wind, dt, read);
     hand.vx *= 0.8;
     hand.vy *= 0.8;
     for (const f of flakes) {
@@ -212,6 +215,7 @@ if (document.documentElement.classList.contains('qish')) {
       f.angle += (f.turn + drift * 0.03) * dt;
       if (f.y > H + 20) Object.assign(f, flake(f.z, -20));
       if (f.x > W + 30) f.x = -25; else if (f.x < -30) f.x = W + 25;
+      if (read > f.rest) continue;
       const kinds = sprites[f.z][f.step][f.shape], tiny = kinds.length === SHIFTS, y = f.y * ratio, top = Math.floor(y);
       const sprite = kinds[tiny ? Math.floor((y - top) * SHIFTS) : ((Math.round(f.angle) % TURNS) + TURNS) % TURNS];
       stamp(sprite, Math.round(f.x * ratio - sprite.side / 2), top - (sprite.side >> 1));

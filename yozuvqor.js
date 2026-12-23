@@ -1,6 +1,6 @@
 // Sarlavha harflarining ustida katta shaffof muz bo'laklari va sumalaklar turadi. Muz harfning tepasida, o'rtasini yopmaydi.
 // Mayda matn, tugma, telefon raqami, narx va kataklar toza qoladi: ular tiniq o'qilishi kerak.
-const SKIP = '.raqam, .qadam, .btn, .past, #aloqa, [data-narx], .e, #sahna-gap, datalist, script, [aria-hidden=true]';
+const SKIP = '.raqam, .qadam, .btn, .nomi, .ishonch, #jad, .past, #aloqa, [data-narx], .e, #sahna-gap, datalist, script, [aria-hidden=true]';
 const PAD = 34, SMALLEST = 20, STEP = 350; // chetidagi joy, muz tushadigan eng kichik harf, muz o'sadigan qadam (ms)
 
 if (document.documentElement.classList.contains('qish')) {
@@ -14,7 +14,7 @@ if (document.documentElement.classList.contains('qish')) {
   const pen = probe.getContext('2d', { willReadFrequently: true });
   const shapes = new Map(); // shrift va harf -> harfning tepa chizig'i
   const grown = new Map(); // yozuv -> yig'ilgan qor, sahifa qayta chizilsa ham yo'qolmaydi
-  let items = [], glints = [], timer = 0, round = 0;
+  let items = [], timer = 0, round = 0;
 
   // Harfning har ustunida eng yuqori nuqta, asosiy chiziqdan necha piksel tepada.
   function shape(font, size, letter) {
@@ -184,20 +184,6 @@ if (document.documentElement.classList.contains('qish')) {
       canvas.hidden = !box.width;
       canvas.style.transform = `translate(${snap(box.left + scrollX - PAD)}px,${snap(box.top + scrollY - PAD)}px)`;
     }
-    for (const { el, item, x, y } of glints) {
-      el.hidden = item.canvas.hidden;
-      el.style.translate = item.canvas.style.transform.slice(10, -1).split(',').map((v, i) => parseFloat(v) + PAD + [x, y][i] + 'px').join(' ');
-    }
-  }
-
-  // Katta sarlavha ustidagi qorda onda-sonda muz uchqunlari yaltiraydi.
-  function sparks() {
-    glints = calm ? [] : items.filter(item => item.size > 28 && item.caps.length && item.node.parentElement.closest('.hero')).map((item, i) => {
-      const cap = item.caps[Math.floor(item.caps.length * (0.2 + 0.6 * Math.random()))], { x, y: ground, h } = cap.top[cap.top.length >> 1], y = ground - h * 0.8, el = document.createElement('i');
-      el.style.animationDelay = 4 + i * 1.9 + 's';
-      return { el, item, x, y: y - 1 };
-    });
-    return glints.map(glint => glint.el);
   }
 
   async function collect() {
@@ -219,7 +205,7 @@ if (document.documentElement.classList.contains('qish')) {
       if (item) found.push(item);
     }
     items = found;
-    layer.replaceChildren(...items.map(item => item.canvas), ...sparks());
+    layer.replaceChildren(...items.map(item => item.canvas));
     place();
   }
 
@@ -247,13 +233,13 @@ if (document.documentElement.classList.contains('qish')) {
     setInterval(() => {
       if (document.hidden) return;
       let delay = 0;
-      for (const heading of document.querySelectorAll('.hero h1 span, main h2, .nomi b')) {
+      for (const heading of document.querySelectorAll('.hero h1 span')) {
         const { top, bottom } = heading.getBoundingClientRect();
         if (bottom <= 0 || top >= innerHeight) continue;
         heading.style.animationDelay = (delay += 0.15) + 's';
         heading.classList.add('yalt');
       }
-    }, 8000);
+    }, 14000);
     addEventListener('animationend', event => {
       if (event.animationName === 'yaltir') event.target.classList.remove('yalt');
     });
