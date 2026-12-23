@@ -88,12 +88,12 @@ if (document.documentElement.classList.contains('qish')) {
   // Telefonda "harakatni kamaytirish" yoqilgan bo'lsa ham qor yog'adi: sekin, tik, yomg'irsiz va tebranmasdan.
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const ctx = canvas.getContext('2d');
-  const small = dot(), clumps = Array.from({ length: SHAPES }, clump);
+  const small = dot(), clumps = [];
   let W = 0, H = 0, w = 0, h = 0, total = 0, ratio = 0, quality = 1, flakes = [], sprites = [], image, pixels, last = 0, frames = 0, spent = 0, clock = rand(0, 100);
 
   // Mayda zarra 4 o'lchamda va pikselning chorak qadamlarida, yirigi 3 o'lchamda va 16 burilishda tayyorlanadi.
-  function prepare() {
-    sprites = LAYERS.map(({ size: [from, to] }) => {
+  function prepare(layers = LAYERS) {
+    return layers.map(({ size: [from, to] }) => {
       const tiny = to < 9, steps = tiny ? 4 : 3;
       return Array.from({ length: steps }, (_, k) => {
         const d = (from + (to - from) * (k / (steps - 1)) ** 1.5) * ratio, side = Math.ceil(d * 1.15) + 2;
@@ -146,7 +146,7 @@ if (document.documentElement.classList.contains('qish')) {
   }
   function resize(force) {
     // Telefonda manzil qatori yashiringanda qor qaytadan boshlanmaydi.
-    if (force !== true && innerWidth === W && canvas.offsetHeight <= H) return;
+    if (force !== true && force !== 'new' && innerWidth === W && canvas.offsetHeight <= H) return;
     const before = ratio;
     W = innerWidth;
     H = canvas.offsetHeight;
@@ -155,7 +155,7 @@ if (document.documentElement.classList.contains('qish')) {
     h = canvas.height = Math.round(H * ratio);
     image = ctx.createImageData(w, h);
     pixels = new Uint32Array(image.data.buffer);
-    if (Math.abs(before - ratio) > 0.01) prepare();
+    if (before && Math.abs(before - ratio) > 0.01) sprites = prepare();
     if (force === true) return; // faqat aniqlik o'zgardi, parchalar joyida qoladi
     total = Math.min(1700, Math.max(700, Math.round(W * H / 640)));
     flakes = LAYERS.flatMap((layer, z) => Array.from({ length: Math.round(total * layer.share) }, () => flake(z, rand(0, H))));
@@ -222,7 +222,12 @@ if (document.documentElement.classList.contains('qish')) {
     }
     ctx.putImageData(image, 0, 0);
   }
+  // Tayyorgarlik mayda bo'laklarga bo'linadi, sahifa shu paytda ham qotmaydi.
+  const rest = () => new Promise(resolve => setTimeout(resolve, 16));
+  for (let i = 0; i < SHAPES; i++) { clumps.push(clump()); await rest(); }
+  resize(true);
+  for (const layer of LAYERS) { sprites.push(...prepare([layer])); await rest(); }
+  resize('new');
   addEventListener('resize', resize);
-  resize();
   requestAnimationFrame(frame);
 }

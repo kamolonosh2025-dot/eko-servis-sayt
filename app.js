@@ -1,6 +1,6 @@
-import { $, DEMO, api, bindForm, el, formatPhone } from './common.js?v=261223120223';
-import { NARX } from './config.js?v=261223120223';
-import { dayMonth, dayName, t, uzbek, weekday, write } from './til.js?v=261223120223';
+import { $, DEMO, api, bindForm, el, formatPhone, introDone } from './common.js?v=261223121649';
+import { NARX } from './config.js?v=261223121649';
+import { dayMonth, dayName, t, uzbek, weekday, write } from './til.js?v=261223121649';
 
 const VIEWS = ['bosh', 'royxat', 'tanishuv'];
 const SECTIONS = [
@@ -227,6 +227,7 @@ progress();
 draw();
 if (location.hash === '#ishonch') scroll();
 const [meResult, infoResult] = await Promise.allSettled([api('men'), api('sozlama')]);
+await introDone;
 if (infoResult.status === 'fulfilled') info = infoResult.value;
 // Javob kelguncha odam ro'yxatdan o'tgan yoki bo'limni o'qigan bo'lsa, uniki qoladi.
 if (!changed) {

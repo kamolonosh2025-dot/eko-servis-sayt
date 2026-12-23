@@ -1,7 +1,7 @@
 // "Narxni bilish": butun ekranli qisqa yangilik. Ekranga bosilsa, darhol narxga o'tadi.
-import { $ } from './common.js?v=261223120223';
-import { NARX } from './config.js?v=261223120223';
-import { t, write } from './til.js?v=261223120223';
+import { $ } from './common.js?v=261223121649';
+import { NARX } from './config.js?v=261223121649';
+import { t, write } from './til.js?v=261223121649';
 
 const box = $('narx'), canvas = box.querySelector('canvas'), ctx = canvas.getContext('2d');
 const line = box.querySelector('.gap'), sum = box.querySelector('.summa');

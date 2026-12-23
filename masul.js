@@ -1,5 +1,5 @@
-import { $, DEMO, api, bindForm, el, formatPhone, setError } from './common.js?v=261223120223';
-import { t, write } from './til.js?v=261223120223';
+import { $, DEMO, api, bindForm, el, formatPhone, setError } from './common.js?v=261223121649';
+import { t, write } from './til.js?v=261223121649';
 
 const SETTINGS = ['haqida', 'tartib', 'tayyorlash', 'tolov', 'telefon'];
 let customers = [];
