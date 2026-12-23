@@ -25,7 +25,7 @@ const actions = {
     if (b.ism.trim().length < 2) bad(400, 'Ism va familiyangizni yozing.', 'ism');
     const tel = phone(b.tel) ?? bad(400, PHONE, 'tel');
     if (!b.hudud.trim()) bad(400, 'Tumanni yozing.', 'hudud');
-    if (!b.manzil.trim()) bad(400, "Ko'cha, uy va xonadonni yozing.", 'manzil');
+    if (!b.manzil.trim()) bad(400, "Ko'cha, uy, qavat va xonadonni yozing.", 'manzil');
     if (db.people.some(p => p.tel === tel)) bad(409, "Bu raqam allaqachon ro'yxatdan o'tgan. Telefoningizni almashtirgan bo'lsangiz, Eko servisga murojaat qiling.", 'tel');
     const p = sample(db.next++, b.ism.trim(), tel, b.hudud.trim(), b.manzil.trim(), (today() + 1) % 2);
     db.people.unshift(p);

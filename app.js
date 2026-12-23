@@ -3,7 +3,7 @@ import { $, api, bindForm, el, formatPhone } from './common.js';
 const VIEWS = ['bosh', 'royxat', 'tanishuv'];
 const SECTIONS = [
   ['haqida', 'Eko servis haqida', 'Maishiy chiqindini eshigingiz oldidan olib ketamiz.'],
-  ['tartib', 'Olib ketish tartibi', "Har 2 kunda maxsus xodimlar belgilangan soatda kelib, chiqindini eshigingiz oldidan o'zlari olib ketadi."],
+  ['tartib', 'Olib ketish tartibi', "Har 2 kunda maxsus xodimlar belgilangan soatda kelib, chiqindini eshigingiz oldidan o'zlari olib ketadi. Qaysi qavatda turishingizdan qat'i nazar, chiqib olishadi."],
   ['tayyorlash', 'Chiqindini tayyorlash', ''],
   ['tolov', "To'lov va aloqa", ''],
 ];
