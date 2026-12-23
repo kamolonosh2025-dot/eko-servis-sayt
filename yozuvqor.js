@@ -1,7 +1,7 @@
-// Sarlavha harflarining usti muzlaydi: yupqa yaltiroq muz va undan osilgan kichik sumalaklar, harf o'qilib turadi.
+// Sarlavha harflarining ustida katta shaffof muz bo'laklari va sumalaklar turadi. Muz harfning tepasida, o'rtasini yopmaydi.
 // Mayda matn, tugma, telefon raqami, narx va kataklar toza qoladi: ular tiniq o'qilishi kerak.
 const SKIP = '.raqam, .past, #aloqa, [data-narx], .e, #sahna-gap, datalist, script, [aria-hidden=true]';
-const PAD = 12, SMALLEST = 22, STEP = 400; // chetidagi joy; qor har STEP ms da sal qalinlashadi
+const PAD = 34, SMALLEST = 20, STEP = 350; // chetidagi joy, muz tushadigan eng kichik harf, muz o'sadigan qadam (ms)
 
 if (document.documentElement.classList.contains('qish')) {
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -50,7 +50,7 @@ if (document.documentElement.classList.contains('qish')) {
     range.selectNodeContents(node);
     const box = range.getBoundingClientRect();
     if (!box.width) return;
-    const text = node.data, caps = [], thick = Math.min(2.6, 0.5 + size / 30);
+    const text = node.data, parts = [];
     for (const { 0: word, index } of text.matchAll(/\S+/g)) {
       range.setStart(node, index);
       range.setEnd(node, index + word.length);
@@ -64,12 +64,7 @@ if (document.documentElement.classList.contains('qish')) {
         // Harf tepasi uzluksiz bo'laklarga ajratiladi: har bo'lak alohida qor uyumi.
         let part = [];
         const close = () => {
-          if (part.length > 3) caps.push({ ...icicles(part, size), points: part.map(([x, y], at) => {
-            const place = x * 0.32 + index * 7 + i * 3;
-            const wave = 0.62 + 0.3 * Math.sin(place) + 0.22 * Math.sin(place * 2.3 + 1);
-            const edge = Math.min(1, (Math.min(at, part.length - 1 - at) + 0.3) / 3.5); // chetiga borib yupqalashadi
-            return [x, y, Math.max(0, wave) * edge * thick];
-          }), late: Math.random() * 0.5 });
+          if (part.length > 2) parts.push(part);
           part = [];
         };
         for (const [x, y, steep] of shape(font, size, letter)) {
@@ -80,6 +75,7 @@ if (document.documentElement.classList.contains('qish')) {
         close();
       });
     }
+    const caps = freeze(parts, size);
     const canvas = document.createElement('canvas');
     canvas.width = Math.ceil((box.width + PAD * 2) * ratio);
     canvas.height = Math.ceil((box.height + PAD * 2) * ratio);
@@ -91,60 +87,92 @@ if (document.documentElement.classList.contains('qish')) {
   }
 
   function draw({ canvas, caps, growth, size }) {
-    const g = canvas.getContext('2d');
+    const g = canvas.getContext('2d'), line = Math.max(0.6, size / 50), band = size * 0.022;
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, canvas.width, canvas.height);
     g.setTransform(ratio, 0, 0, ratio, PAD * ratio, PAD * ratio);
-    g.lineJoin = 'round';
-    const line = Math.min(1, size / 45);
-    // Muzning tashqi cheti to'qroq, ichi och: qalin shishadek ko'rinadi.
-    for (const [color, part] of [['rgb(66 146 190 / .95)', 1], ['#c9edfb', 0.62]]) {
-      g.fillStyle = color;
+    g.lineJoin = g.lineCap = 'round';
+    for (const { top, drops, start, end, ground, late } of caps) {
+      const k = Math.max(0, Math.min(1, (growth - late) / 0.6));
+      if (!k) continue;
+      const highest = Math.min(...top.map(p => p.y - p.h * k)), low = Math.max(...top.map(p => p.y)) + band;
+      // Muzning tanasi: usti oppoq, pasti havorang va yarim shaffof
       g.beginPath();
-      for (const { points, drops, band, late } of caps) {
-        const k = Math.max(0, Math.min(1, (growth - late) / 0.5));
-        if (!k) continue;
-        const inset = (1 - part) * line * 1.4;
-        points.forEach(([x, y, h], i) => g[i ? 'lineTo' : 'moveTo'](x, y - h * k + inset));
-        for (let i = points.length - 1; i > 0; i--) for (const half of [0, 0.5]) {
-          const x = points[i][0] + (points[i - 1][0] - points[i][0]) * half, y = points[i][1] + (points[i - 1][1] - points[i][1]) * half;
-          let deep = band;
-          for (const drop of drops) {
-            const near = 1 - Math.abs(x - drop.x) / (drop.wide * (0.4 + 0.6 * part));
-            if (near > 0) deep = Math.max(deep, band + drop.long * near ** 1.3);
-          }
-          g.lineTo(x, y + deep * k * (0.35 + 0.65 * part));
+      top.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](p.x + (i ? p.slip * 0.3 : -band * 0.4), p.y - p.h * k));
+      g.lineTo(end + band * 0.5, ground(end) + band * k * 0.4);
+      for (let x = end; x >= start; x -= 0.5) {
+        let deep = band * (0.8 + 0.3 * Math.sin(x * 0.4));
+        for (const drop of drops) {
+          const near = 1 - Math.abs(x - drop.x) / drop.wide;
+          if (near > 0) deep = Math.max(deep, band + drop.long * near ** 1.25);
         }
-        g.closePath();
+        g.lineTo(x, ground(x) + deep * k);
       }
+      g.lineTo(start - band * 0.5, ground(start) + band * k * 0.3);
+      g.closePath();
+      const body = g.createLinearGradient(0, highest, 0, low + size * 0.22);
+      body.addColorStop(0, 'rgb(250 254 255 / .96)');
+      body.addColorStop(0.35, 'rgb(190 230 247 / .9)');
+      body.addColorStop(0.62, 'rgb(120 194 230 / .82)');
+      body.addColorStop(1, 'rgb(214 243 254 / .95)');
+      g.fillStyle = body;
       g.fill();
-    }
-    // Yorug'lik muzning ustida va sumalaklarda yaltiraydi.
-    g.strokeStyle = '#fff';
-    g.lineCap = 'round';
-    g.lineWidth = line;
-    g.beginPath();
-    for (const { points, drops, band, late } of caps) {
-      const k = Math.max(0, Math.min(1, (growth - late) / 0.5));
-      if (k < 0.3) continue;
-      points.slice(1, -1).forEach(([x, y, h], i) => g[i ? 'lineTo' : 'moveTo'](x, y - h * k + line * 0.9));
-      if (size > 28) for (const { x, long } of drops) {
-        if (long < size * 0.12) continue;
-        const { 1: y } = points.reduce((a, b) => Math.abs(b[0] - x) < Math.abs(a[0] - x) ? b : a);
-        g.moveTo(x - line * 0.4, y + band * k);
-        g.lineTo(x - line * 0.2, y + (band + long * 0.5) * k);
+      g.strokeStyle = 'rgb(44 122 168 / .85)';
+      g.lineWidth = line;
+      g.stroke();
+      // Qirralar: yorug' va soyali yuzalar navbat bilan
+      for (let i = 1; i < top.length; i++) {
+        const a = top[i - 1], b = top[i];
+        g.fillStyle = i % 2 ? 'rgb(255 255 255 / .5)' : 'rgb(52 138 188 / .2)';
+        g.beginPath();
+        g.moveTo(a.x + a.slip * 0.3, a.y - a.h * k + line);
+        g.lineTo(b.x + b.slip * 0.3, b.y - b.h * k + line);
+        g.lineTo(b.x - b.slip - size * 0.03, b.y - b.h * k * 0.22);
+        g.lineTo(a.x + a.slip + size * 0.02, a.y - a.h * k * 0.3);
+        g.fill();
       }
+      // Yaltirash: ustki chet va sumalaklarda oq chiziq
+      g.strokeStyle = '#fff';
+      g.lineWidth = line * 1.2;
+      g.beginPath();
+      top.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](p.x + p.slip * 0.3, p.y - p.h * k + line * 1.3));
+      for (const { x, y, long, wide } of drops) {
+        g.moveTo(x - wide * 0.25, y + band * 0.3);
+        g.lineTo(x - wide * 0.12, y + (band + long * 0.55) * k);
+      }
+      g.stroke();
     }
-    g.stroke();
   }
 
-  // Sumalaklar har xil uzunlikda, bir-biridan notekis masofada osiladi.
-  function icicles(part, size) {
-    const drops = [], start = part[0][0], end = part.at(-1)[0];
-    for (let x = start + size * (0.05 + Math.random() * 0.09); x < end - size * 0.04; x += size * (0.09 + Math.random() * 0.13)) {
-      drops.push({ x, wide: size * (0.028 + Math.random() * 0.018), long: size * (0.07 + Math.random() ** 1.6 * 0.2) });
+  const between = (a, b) => a + Math.random() * (b - a);
+
+  // Yonma-yon, bir xil balandlikdagi harf tepalari bitta katta muz bo'lagiga birlashadi.
+  function freeze(parts, size) {
+    const blocks = [];
+    let limit = 0;
+    for (const part of parts) {
+      const last = blocks.at(-1), [x, y] = part[0], end = last?.at(-1);
+      if (end && x - end[0] < size * 0.22 && x > end[0] && Math.abs(y - end[1]) < size * 0.1 && part.at(-1)[0] - last[0][0] < limit) last.push(...part);
+      else { blocks.push([...part]); limit = size * between(0.9, 1.9); }
     }
-    return { drops, band: size * 0.04 };
+    return blocks.map(points => {
+      const start = points[0][0], end = points.at(-1)[0], wide = end - start;
+      const ground = x => {
+        const i = points.findIndex(p => p[0] >= x), b = points[i < 0 ? points.length - 1 : i], a = points[Math.max(0, i - 1)];
+        return i < 1 || b[0] === a[0] ? b[1] : a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]);
+      };
+      // Muzning notekis qirrali usti
+      const high = Math.min(size * 0.36, size * 0.13 + wide * 0.34), top = [];
+      for (let x = start; x < end - size * 0.07; x += size * between(0.1, 0.24)) top.push({ x, y: ground(x), h: high * (top.length ? between(0.55, 1) : between(0.3, 0.5)), slip: between(-0.07, 0.07) * size });
+      top.push({ x: end, y: ground(end), h: high * between(0.25, 0.45), slip: 0 });
+      // Sumalaklar: har xil uzunlikda, notekis oraliqda; harflar orasida uzunroq
+      const drops = [];
+      for (let x = start + size * between(0.03, 0.1); x < end - size * 0.02; x += size * between(0.11, 0.24)) {
+        const inside = points.some(p => Math.abs(p[0] - x) < 1.2);
+        drops.push({ x, y: ground(x), wide: size * between(0.035, 0.06), long: size * (inside ? 0.05 + (size > 30 ? 0.17 : 0.1) * Math.random() ** 1.5 : between(0.2, 0.4)) });
+      }
+      return { points, top, drops, start, end, ground, late: Math.random() * 0.4 };
+    });
   }
 
   // Yozuv joyidan surilsa, qor ham birga suriladi.
@@ -165,7 +193,7 @@ if (document.documentElement.classList.contains('qish')) {
   // Katta sarlavha ustidagi qorda onda-sonda muz uchqunlari yaltiraydi.
   function sparks() {
     glints = calm ? [] : items.filter(item => item.size > 28 && item.caps.length && item.node.parentElement.closest('.hero')).map((item, i) => {
-      const cap = item.caps[Math.floor(item.caps.length * (0.2 + 0.6 * Math.random()))].points, [x, y] = cap[cap.length >> 1], el = document.createElement('i');
+      const cap = item.caps[Math.floor(item.caps.length * (0.2 + 0.6 * Math.random()))], { x, y: ground, h } = cap.top[cap.top.length >> 1], y = ground - h * 0.8, el = document.createElement('i');
       el.style.animationDelay = 4 + i * 1.9 + 's';
       return { el, item, x, y: y - 1 };
     });
@@ -220,7 +248,7 @@ if (document.documentElement.classList.contains('qish')) {
         if (item.growth >= 1 || item.canvas.hidden) continue;
         const { top, bottom } = item.canvas.getBoundingClientRect();
         if (bottom < 0 || top > innerHeight) continue;
-        item.growth += 0.03;
+        item.growth += 0.07;
         grown.set(item.node.data, item.growth);
         draw(item);
       }
