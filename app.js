@@ -2,8 +2,8 @@ import { $, api, bindForm, el, formatPhone } from './common.js';
 
 const VIEWS = ['bosh', 'royxat', 'tanishuv'];
 const SECTIONS = [
-  ['haqida', 'Eko servis haqida', 'Uydan maishiy chiqindini olib ketamiz.'],
-  ['tartib', 'Olib ketish tartibi', 'Mashina har 2 kunda keladi.'],
+  ['haqida', 'Eko servis haqida', 'Maishiy chiqindini eshigingiz oldidan olib ketamiz.'],
+  ['tartib', 'Olib ketish tartibi', "Har 2 kunda maxsus xodimlar belgilangan soatda kelib, chiqindini eshigingiz oldidan o'zlari olib ketadi."],
   ['tayyorlash', 'Chiqindini tayyorlash', ''],
   ['tolov', "To'lov va aloqa", ''],
 ];
