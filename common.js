@@ -1,4 +1,4 @@
-import { API_URL } from './config.js?v=261223091710';
+import { API_URL } from './config.js?v=261223092351';
 
 export const $ = id => document.getElementById(id);
 
@@ -21,7 +21,7 @@ const token = {
 
 // parol faqat mas'ul so'rovlarida yuboriladi.
 export async function api(amal, body = {}, parol) {
-  if (DEMO) return (await import('./demo.js?v=261223091710')).demo(amal, body);
+  if (DEMO) return (await import('./demo.js?v=261223092351')).demo(amal, body);
   if (amal === 'men' && !token.get()) throw { status: 401 };
   let answer;
   try {
@@ -93,3 +93,17 @@ if (navigator.serviceWorker) {
   navigator.serviceWorker.addEventListener('message', event => event.ports[0]?.postMessage(VERSION));
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
+
+// Aniqligi yuqori ekranlarda logotipning katta nusxasi qo'yiladi. U kirish tugagach yuklanadi, sahifa ochilishini sekinlatmaydi.
+const logos = new IntersectionObserver(async entries => {
+  for (const { target, isIntersecting } of entries) {
+    if (!isIntersecting) continue;
+    logos.unobserve(target);
+    if (target.offsetWidth * devicePixelRatio * 1.07 <= target.naturalWidth && target.complete) continue;
+    while (document.getElementById('intro')) await new Promise(resolve => setTimeout(resolve, 300));
+    const big = new Image();
+    big.src = target.dataset.katta;
+    big.decode().then(() => { target.src = big.src; }, () => {}); // yuklanmasa, avvalgisi qoladi
+  }
+});
+for (const image of document.querySelectorAll('img[data-katta]')) logos.observe(image);

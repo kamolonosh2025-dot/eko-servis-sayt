@@ -6,9 +6,9 @@ const rand = (a, b) => a + Math.random() * (b - a);
 
 // Uzoqdagi qor mayda, xira va sekin; yaqindagisi yirik, tez va sal fokusdan tashqarida.
 const LAYERS = [
-  { share: 0.55, size: [8, 15], speed: [17, 25], alpha: 0.75, sway: 5, detail: 32 },
+  { share: 0.55, size: [8, 15], speed: [17, 25], alpha: 0.75, sway: 5, detail: 40 },
   { share: 0.33, size: [23, 40], speed: [30, 42], alpha: 0.95, sway: 13, detail: 80 },
-  { share: 0.12, size: [54, 84], speed: [50, 66], alpha: 0.88, sway: 24, detail: 84 },
+  { share: 0.12, size: [54, 84], speed: [50, 66], alpha: 0.88, sway: 24, detail: 160 },
 ];
 
 function sheet(size) {
@@ -74,7 +74,7 @@ if (document.documentElement.classList.contains('qish') && !matchMedia('(prefers
   const ctx = canvas.getContext('2d');
   const clumps = Array.from({ length: 9 }, clump);
   const sprites = LAYERS.map(layer => clumps.map(c => resized(c, layer.detail)));
-  let W = 0, H = 0, ratio = Math.min(devicePixelRatio || 1, 1.5), flakes = [], last = 0, frames = 0, spent = 0, clock = rand(0, 100);
+  let W = 0, H = 0, ratio = Math.min(devicePixelRatio || 1, 2), flakes = [], last = 0, frames = 0, spent = 0, clock = rand(0, 100);
 
   // Barmoq yoki sichqoncha yaqinidan o'tsa, qor shamoldek chetga uchadi.
   const hand = { x: -999, y: -999, vx: 0, vy: 0 };
@@ -117,7 +117,7 @@ if (document.documentElement.classList.contains('qish') && !matchMedia('(prefers
     if (gap < 1000) { spent += gap; frames++; }
     if (frames === 60) {
       if (spent / frames > 48) {
-        if (ratio > 1) { ratio = 1; resize(true); }
+        if (ratio > 1) { ratio = Math.max(1, ratio - 0.5); resize(true); }
         else if (flakes.length > 45) flakes = flakes.filter((f, i) => i % 3);
       }
       frames = spent = 0;

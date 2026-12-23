@@ -1,11 +1,12 @@
 // Qor sarlavha harflarining ustiga qo'nib, sekin-asta qalinlashadi va o'sha yerda qoladi.
 // Mayda matn, tugma, telefon raqami, narx va kataklar toza qoladi: ular tiniq o'qilishi kerak.
 const SKIP = '.raqam, .past, #aloqa, [data-narx], .e, #sahna-gap, datalist, script, [aria-hidden=true]';
-const PAD = 12, SMALLEST = 18, STEP = 400; // chetidagi joy; qor har STEP ms da sal qalinlashadi
+const PAD = 12, SMALLEST = 22, STEP = 400; // chetidagi joy; qor har STEP ms da sal qalinlashadi
 
 if (document.documentElement.classList.contains('qish')) {
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const ratio = Math.min(devicePixelRatio || 1, 2);
+  const ratio = Math.min(devicePixelRatio || 1, 3);
+  const snap = v => Math.round(v * devicePixelRatio) / devicePixelRatio; // ekran nuqtasiga aniq tushsin, xiralashmasin
   const layer = document.createElement('div');
   layer.className = 'yozuvqor';
   layer.setAttribute('aria-hidden', 'true');
@@ -66,10 +67,10 @@ if (document.documentElement.classList.contains('qish')) {
       });
     }
     const canvas = document.createElement('canvas');
-    canvas.width = (box.width + PAD * 2) * ratio;
-    canvas.height = (box.height + PAD * 2) * ratio;
-    canvas.style.width = box.width + PAD * 2 + 'px';
-    canvas.style.height = box.height + PAD * 2 + 'px';
+    canvas.width = Math.ceil((box.width + PAD * 2) * ratio);
+    canvas.height = Math.ceil((box.height + PAD * 2) * ratio);
+    canvas.style.width = canvas.width / ratio + 'px';
+    canvas.style.height = canvas.height / ratio + 'px';
     const item = { node, canvas, puffs, size, growth: calm ? 1 : grown.get(text) ?? 0 };
     draw(item);
     return item;
@@ -101,7 +102,7 @@ if (document.documentElement.classList.contains('qish')) {
       range.selectNodeContents(node);
       const box = range.getBoundingClientRect();
       canvas.hidden = !box.width;
-      canvas.style.transform = `translate(${box.left + scrollX - PAD}px,${box.top + scrollY - PAD}px)`;
+      canvas.style.transform = `translate(${snap(box.left + scrollX - PAD)}px,${snap(box.top + scrollY - PAD)}px)`;
     }
     for (const { el, item, x, y } of glints) {
       el.hidden = item.canvas.hidden;

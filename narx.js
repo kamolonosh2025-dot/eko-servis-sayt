@@ -1,6 +1,6 @@
 // "Narxni bilish": butun ekranli qisqa yangilik. Ekranga bosilsa, darhol narxga o'tadi.
-import { $ } from './common.js?v=261223091710';
-import { NARX } from './config.js?v=261223091710';
+import { $ } from './common.js?v=261223092351';
+import { NARX } from './config.js?v=261223092351';
 
 const box = $('narx'), canvas = box.querySelector('canvas'), ctx = canvas.getContext('2d');
 const line = box.querySelector('.gap'), sum = box.querySelector('.summa');
@@ -32,7 +32,7 @@ sum.replaceChildren(...[...number.split(' '), unit].map((word, i, all) => {
 }));
 
 function size() {
-  const ratio = Math.min(devicePixelRatio || 1, 1.5);
+  const ratio = Math.min(devicePixelRatio || 1, 2);
   W = innerWidth;
   H = innerHeight;
   canvas.width = W * ratio;

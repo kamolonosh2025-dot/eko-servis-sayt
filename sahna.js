@@ -1,6 +1,6 @@
 // Jonli rasm: moshina keladi, xodim hamma qavatdan xaltalarni yig'ib tushadi, moshinaga soladi, moshina ketadi. Keyin yana qaytadan.
 // Butun uy doim ko'rinib turadi, rasm yaqinlashmaydi.
-import { $ } from './common.js?v=261223091710';
+import { $ } from './common.js?v=261223092351';
 
 const canvas = $('sahna');
 const ctx = canvas.getContext('2d');
@@ -228,10 +228,10 @@ function drawMan() {
 
 let art; // oldindan chizilgan uy va moshina
 function drawTruck() {
-  const x = truck.x, y = ROAD - 110 + truck.bounce;
+  const px = canvas.height / WORLD_H, x = Math.round(truck.x * px) / px, y = Math.round((ROAD - 110 + truck.bounce) * px) / px;
   ctx.fillStyle = 'rgb(20 28 34 / .28)';
   ctx.beginPath(); ctx.ellipse(x + 110, ROAD + 1, 112, 6, 0, 0, TAU); ctx.fill();
-  ctx.drawImage(art.truck, x, y, 220, 110);
+  ctx.drawImage(art.truck, x, y, art.truck.width / px, art.truck.height / px);
   for (const wx of [48, 76, 182]) {
     ctx.save();
     ctx.translate(x + wx, ROAD - 13);
@@ -253,8 +253,10 @@ function render(dt) {
   const W = canvas.width, H = canvas.height, bagTop = 33 * MAN;
   // Balandligi doim to'liq, tor ekranda faqat o'ng chetdagi ko'cha kesiladi.
   const s = H / WORLD_H, vw = W / s;
-  ctx.setTransform(s, 0, 0, s, -clamp((26 + PARK + 226 - vw) / 2, 0, Math.max(0, WORLD_W - vw)) * s, 0);
-  ctx.drawImage(art.house, 0, 0, WORLD_W, WORLD_H);
+  const left = -Math.round(clamp((26 + PARK + 226 - vw) / 2, 0, Math.max(0, WORLD_W - vw)) * s);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(art.house, left, 0);
+  ctx.setTransform(s, 0, 0, s, left, 0);
   if (lit) {
     ctx.fillStyle = 'rgb(255 211 107 / .8)';
     for (const x of [60, 128]) { ctx.fillRect(x, floorY(lit) - 56, 25, 32); ctx.fillRect(x + 28, floorY(lit) - 56, 24, 32); }
@@ -421,18 +423,33 @@ function update(dt) {
   }
 }
 
-async function load(name, w, h, scale, decorate) {
+async function load(name) {
   const image = new Image();
   image.src = name;
   await image.decode();
+  return image;
+}
+// Rasm ekran nuqtalariga teng o'lchamda chiziladi, shuning uchun qayta kattalashtirilib xiralashmaydi.
+function paint(image, w, h, scale) {
   const c = document.createElement('canvas');
-  c.width = w * scale;
-  c.height = h * scale;
+  c.width = Math.round(w * scale);
+  c.height = Math.round(h * scale);
   const g = c.getContext('2d');
   g.drawImage(image, 0, 0, c.width, c.height);
   g.scale(scale, scale);
-  decorate?.(g);
-  return c;
+  return [c, g];
+}
+let images;
+function paintArt() {
+  const scale = canvas.height / WORLD_H;
+  const [house] = paint(images[0], WORLD_W, WORLD_H, scale), [truck, g] = paint(images[1], 220, 110, scale);
+  g.font = '700 13.5px Unbounded, sans-serif';
+  g.textAlign = 'center';
+  g.fillStyle = '#d6ff6a';
+  g.fillText('EKO', 91, 44);
+  g.fillStyle = '#fff';
+  g.fillText('SERVIS', 91, 60);
+  art = { house, truck };
 }
 
 let visible = false, last = 0, started = false;
@@ -449,31 +466,20 @@ function frame(now) {
 }
 
 function resize() {
-  const ratio = Math.min(devicePixelRatio || 1, 2);
+  const ratio = Math.min(devicePixelRatio || 1, 3);
   const w = Math.round(canvas.clientWidth * ratio), h = Math.round(canvas.clientHeight * ratio);
   if (!w || (canvas.width === w && canvas.height === h)) return;
   canvas.width = w;
   canvas.height = h;
-  if (art) render(0);
+  if (images) { paintArt(); render(0); }
 }
 
 async function start() {
   started = true;
-  const scale = clamp(canvas.clientHeight * Math.min(devicePixelRatio || 1, 2) / WORLD_H, 1, 2.6);
   await document.fonts.ready;
-  const [house, body] = await Promise.all([
-    load(canvas.dataset.uy, WORLD_W, WORLD_H, scale),
-    load(canvas.dataset.moshina, 220, 110, scale, g => {
-      g.font = '700 13.5px Unbounded, sans-serif';
-      g.textAlign = 'center';
-      g.fillStyle = '#d6ff6a';
-      g.fillText('EKO', 91, 44);
-      g.fillStyle = '#fff';
-      g.fillText('SERVIS', 91, 60);
-    }),
-  ]);
-  art = { house, truck: body };
+  images = await Promise.all([load(canvas.dataset.uy), load(canvas.dataset.moshina)]);
   resize();
+  paintArt();
   if (calm) {
     Object.assign(man, { visible: true, x: 292, y: floorY(3), face: -1 });
     for (let f = 1; f <= TOP; f++) doors.add(f);
