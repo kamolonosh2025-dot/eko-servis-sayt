@@ -1,11 +1,12 @@
-import { $, DEMO, api, bindForm, el, formatPhone } from './common.js?v=261223083458';
+import { $, DEMO, api, bindForm, el, formatPhone } from './common.js?v=261223085114';
+import { NARX } from './config.js?v=261223085114';
 
 const VIEWS = ['bosh', 'royxat', 'tanishuv'];
 const SECTIONS = [
   ['haqida', 'Eko servis haqida', 'Maishiy chiqindini eshigingiz oldidan olib ketamiz.'],
   ['tartib', 'Olib ketish tartibi', "Har 2 kunda maxsus xodimlar belgilangan soatda kelib, chiqindini eshigingiz oldidan o'zlari olib ketadi. Qaysi qavatda turishingizdan qat'i nazar, chiqib olishadi."],
   ['tayyorlash', 'Chiqindini tayyorlash', ''],
-  ['tolov', "To'lov va aloqa", ''],
+  ['tolov', "To'lov va aloqa", `Xizmat narxi: bir oyga ${NARX}.`],
 ];
 const WEEKDAYS = ['Yakshanba', 'Dushanba', 'Seshanba', 'Chorshanba', 'Payshanba', 'Juma', 'Shanba'];
 const MONTHS = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'];
@@ -89,6 +90,8 @@ function draw() {
   }
   for (const a of document.querySelectorAll('.guest')) a.hidden = !!me;
   $('nav-tan').textContent = me ? 'Mening sahifam' : 'Tanishuv';
+  $('narx-hop').href = me ? '#tanishuv' : '#royxat';
+  $('narx-hop').textContent = me ? "Olib ketish kunlarini ko'rish" : "Hop, ro'yxatdan o'taman";
   $('cta').href = me ? '#tanishuv' : '#royxat';
   $('cta').textContent = me ? "Olib ketish kunlarini ko'rish" : "Ro'yxatdan o'tish";
 
@@ -140,6 +143,22 @@ const signUp = bindForm('royxat', { ism: 'ism', tel: 'tel', hudud: 'hudud', manz
   go('tanishuv');
 });
 
+// To'ldirilgan katak yashil belgi oladi, tepada nechtasi tayyorligi ko'rinadi.
+const READY = { ism: v => v.trim().length > 2, tel: v => /^(998)?\d{9}$/.test(v.replace(/\D/g, '')), hudud: v => v.trim().length > 2, manzil: v => v.trim().length > 2 };
+function progress() {
+  let count = 0;
+  for (const [id, ready] of Object.entries(READY)) {
+    const ok = ready($(id).value);
+    $(id).parentElement.classList.toggle('tayyor', ok);
+    count += ok;
+  }
+  document.querySelectorAll('.qadamlar i').forEach((bar, i) => bar.classList.toggle('bor', i < count));
+  $('f-royxat').classList.toggle('hammasi', count === 4);
+  $('tayyor-soni').textContent = ["4 ta katakni to'ldirasiz, xolos", "Zo'r, yana 3 ta qoldi", 'Yarmi tayyor, yana 2 ta', 'Oxirgi bitta katak qoldi', 'Hammasi tayyor, endi tugmani bosing'][count];
+}
+signUp.addEventListener('input', progress);
+signUp.addEventListener('reset', () => setTimeout(progress));
+
 // Raqam yozilayotganda +998 90 123 45 67 ko'rinishiga keladi.
 $('tel').addEventListener('input', event => {
   const input = event.target;
@@ -160,6 +179,7 @@ $('ulash').onclick = async () => {
   } catch { /* odam ulashishni bekor qildi */ }
 };
 
+progress();
 // Sahifa darhol chiqadi, jadvaldagi ma'lumot kelganda yangilanadi.
 draw();
 if (location.hash === '#ishonch') scroll();

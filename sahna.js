@@ -1,11 +1,13 @@
-// Jonli rasm: moshina keladi, xodim qavatga chiqib xaltani oladi, moshinaga soladi, moshina ketadi. Keyin yana qaytadan.
-import { $ } from './common.js?v=261223083458';
+// Jonli rasm: moshina keladi, xodim hamma qavatdan xaltalarni yig'ib tushadi, moshinaga soladi, moshina ketadi. Keyin yana qaytadan.
+// Butun uy doim ko'rinib turadi, rasm yaqinlashmaydi.
+import { $ } from './common.js?v=261223085114';
 
 const canvas = $('sahna');
 const ctx = canvas.getContext('2d');
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const WORLD_W = 900, WORLD_H = 500, GROUND = 430, FLOOR = 76, ROAD = 474, PARK = 556;
+const WORLD_W = 900, WORLD_H = 500, GROUND = 430, FLOOR = 76, ROAD = 474, PARK = 530, TOP = 5; // TOP: eng yuqori qavat
 const MAN = 0.56; // odam 100 birlikda chiziladi, bo'yi eshikka mos
+const DOOR_X = 266, HALL_X = 286, STAIR_X = 345, TURN_X = 425; // xalta, eshik oldi, zina boshi, zina burilishi
 const TAU = Math.PI * 2, RAD = Math.PI / 180;
 const mix = (a, b, t) => a + (b - a) * t;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -14,9 +16,10 @@ const smooth = t => t * t * (3 - 2 * t);
 const floorY = floor => GROUND - (floor - 1) * FLOOR;
 const man = { x: 0, y: GROUND, face: -1, phase: 0, stride: 0, slope: 0, bend: 0, reach: null, visible: false };
 const truck = { x: -260, wheel: 0, bounce: 0 };
-const bag = { mode: 'none', x: 0, y: 0, floor: 0, swing: 0, turn: 0 };
-const camera = { x: 450, y: 250, h: 500 };
-let shot = { x: 450, y: 250, h: 500 }, night = 0, lit = 0, tasks = [], run = 0, clock = 0;
+const doors = new Set(); // xalta turgan qavatlar
+const thrown = []; // moshinaga uchayotgan xaltalar
+const bag = { count: 0, swing: 0 }; // xodim qo'lidagi xaltalar
+let night = 0, lit = 0, tasks = [], run = 0;
 
 /* ---------- Chizish ---------- */
 
@@ -111,7 +114,7 @@ function drawMan() {
   const near = legPose(man.phase), far = legPose(man.phase + Math.PI);
   const reach = ([a, b]) => 24 * Math.cos(a) + 22 * Math.cos(b) + 4;
   const hip = -Math.max(reach(near), reach(far)); // qaysi oyoq yerda bo'lsa, tana shunga tayanadi
-  const loaded = bag.mode === 'hand';
+  const loaded = bag.count > 0, front = Math.ceil(bag.count / 2), behind = bag.count - front;
   const lean = ((man.stride * (4 + (man.slope > 0 ? 8 : man.slope < 0 ? -3 : 0)) - (loaded ? 3 : 0)) + man.bend * 58) * RAD;
   const sx = Math.sin(lean) * 31, sy = hip - Math.cos(lean) * 31; // yelka
   const swing = Math.sin(man.phase) * man.stride;
@@ -121,6 +124,7 @@ function drawMan() {
   let [hx, hy] = limb(ex, ey, lean * 0.6 + swing * 0.42 + 0.32 + man.bend * 0.3, 14, 3.4, 2.7, '#0b3a25');
   ctx.fillStyle = '#33383b';
   ctx.beginPath(); ctx.arc(hx, hy, 3, 0, TAU); ctx.fill();
+  for (let i = 0; i < behind; i++) drawBag(hx - 4 + i * 9, hy + 1 + i * 2, 0.8, bag.swing * 0.5 - swing * 0.09 + i * 0.1);
   leg(hip, far, false);
   leg(hip, near, true);
 
@@ -213,7 +217,7 @@ function drawMan() {
   }
   [ex, ey] = [sx + Math.sin(upper) * 16, sy + 3 + Math.cos(upper) * 16];
   [hx, hy] = [ex + Math.sin(fore) * 14, ey + Math.cos(fore) * 14];
-  if (loaded) drawBag(hx, hy + 1, 1, bag.swing + swing * 0.09);
+  for (let i = front; i--;) drawBag(hx + (i - (front - 1) / 2) * 11, hy + 1 + (i % 2) * 3, front > 1 ? 0.85 : 1, bag.swing + swing * 0.09 - (i - (front - 1) / 2) * 0.16);
   limb(sx, sy + 3, upper, 16, 4.8, 3.8, '#14663f');
   limb(ex, ey, fore, 14, 3.8, 3, '#11583a');
   ctx.fillStyle = '#3d4448';
@@ -246,25 +250,18 @@ function drawTruck() {
 const snow = Array.from({ length: 70 }, () => ({ x: Math.random() * WORLD_W, y: Math.random() * WORLD_H, r: 0.8 + Math.random() * 1.7, v: 14 + Math.random() * 16, p: Math.random() * TAU }));
 
 function render(dt) {
-  const W = canvas.width, H = canvas.height, aspect = W / H;
-  // Kamera silliq ergashadi va rasm chetidan chiqmaydi.
-  const k = dt ? 1 - Math.exp(-dt * 1.5) : 1;
-  const wantH = Math.min(shot.h, WORLD_H, WORLD_W / aspect);
-  camera.h += (wantH - camera.h) * k;
-  camera.x += (shot.x - camera.x) * k;
-  camera.y += (shot.y - camera.y) * k;
-  const vh = camera.h, vw = vh * aspect;
-  const cx = clamp(camera.x, vw / 2, WORLD_W - vw / 2), cy = clamp(camera.y, vh / 2, WORLD_H - vh / 2);
-  const s = H / vh;
-  ctx.setTransform(s, 0, 0, s, W / 2 - cx * s, H / 2 - cy * s);
+  const W = canvas.width, H = canvas.height, bagTop = 33 * MAN;
+  // Balandligi doim to'liq, tor ekranda faqat o'ng chetdagi ko'cha kesiladi.
+  const s = H / WORLD_H, vw = W / s;
+  ctx.setTransform(s, 0, 0, s, -clamp((26 + PARK + 226 - vw) / 2, 0, Math.max(0, WORLD_W - vw)) * s, 0);
   ctx.drawImage(art.house, 0, 0, WORLD_W, WORLD_H);
   if (lit) {
     ctx.fillStyle = 'rgb(255 211 107 / .8)';
     for (const x of [60, 128]) { ctx.fillRect(x, floorY(lit) - 56, 25, 32); ctx.fillRect(x + 28, floorY(lit) - 56, 24, 32); }
   }
-  if (bag.mode === 'door') drawBag(bag.x, bag.y - 33 * MAN, MAN);
+  for (const floor of doors) drawBag(DOOR_X, floorY(floor) - bagTop, MAN);
   drawMan();
-  if (bag.mode === 'air') drawBag(bag.x, bag.y, MAN, bag.turn);
+  for (const b of thrown) drawBag(b.x, b.y, MAN * 0.9, b.turn);
   drawTruck();
   ctx.fillStyle = 'rgb(255 255 255 / .85)';
   ctx.beginPath();
@@ -291,7 +288,7 @@ function tween(ms, step) {
 }
 const pause = ms => tween(ms, () => {});
 
-async function walk(points, follow) {
+async function walk(points) {
   man.visible = true;
   for (let i = 1; i < points.length; i++) {
     const [ax, ay] = points[i - 1], [bx, by] = points[i];
@@ -299,118 +296,120 @@ async function walk(points, follow) {
     if (!length) continue;
     man.face = bx < ax ? -1 : 1;
     man.slope = by < ay ? 1 : by > ay ? -1 : 0;
-    const first = i === 1, last = i === points.length - 1, speed = man.slope ? 44 : 56;
+    const first = i === 1, last = i === points.length - 1, speed = man.slope ? 122 : 135;
     let before = 0;
     await tween(length / speed * 1000, t => {
-      man.phase += (t - before) * length / (man.slope ? 42 : 50) * TAU;
+      man.phase += (t - before) * length / (man.slope ? 54 : 68) * TAU;
       before = t;
       man.x = mix(ax, bx, t);
       man.y = mix(ay, by, t);
       man.stride = Math.min(1, first ? t * length / 10 : 1, last ? (1 - t) * length / 10 : 1);
-      if (follow) follow();
     });
   }
   man.stride = 0;
   man.slope = 0;
 }
 
-function pathTo(floor, from) {
-  const points = [[from, GROUND], [345, GROUND]];
-  for (let f = 1; f < floor; f++) points.push([425, floorY(f) - FLOOR / 2], [345, floorY(f + 1)]);
-  points.push([286, floorY(floor)]);
+// Bir qavatdan ikkinchisigacha zina orqali yo'l
+function stairs(from, to) {
+  const points = [[STAIR_X, floorY(from)]], step = Math.sign(to - from);
+  for (let f = from; f !== to; f += step) points.push([TURN_X, (floorY(f) + floorY(f + step)) / 2], [STAIR_X, floorY(f + step)]);
   return points;
 }
-
-const wide = x => { shot = { x, y: 260, h: 500 }; };
-const onMan = h => { shot = { x: man.x + man.face * 12, y: man.y - 34, h }; };
 const say = text => { $('sahna-gap').textContent = text; };
-
-async function visit(floor, visitNumber) {
-  // 1. Moshina keladi
-  Object.assign(bag, { mode: 'door', x: 266, y: floorY(floor), floor, swing: 0, turn: 0 });
+function mark(floor) {
   lit = floor;
-  man.visible = false;
-  man.bend = 0;
-  man.reach = null;
   for (const b of document.querySelectorAll('#qavatlar button')) b.setAttribute('aria-pressed', String(Number(b.dataset.qavat) === floor));
-  say(visitNumber > 1 ? '2 kun o\'tdi, yana keldik' : 'Keldik');
-  await tween(3400, t => {
+}
+
+async function take(floor) {
+  man.face = -1;
+  const knot = { x: DOOR_X, y: floorY(floor) - MAN * 33 };
+  await tween(330, t => { man.bend = smooth(t); man.reach = { x: mix(man.x - 6, knot.x, smooth(t)), y: mix(man.y - 24, knot.y, smooth(t)) }; });
+  doors.delete(floor);
+  bag.count++;
+  say(`${floor}-qavatdan oldi`);
+  await tween(330, t => { man.bend = 1 - smooth(t); man.reach = { x: mix(knot.x, man.x - 5, smooth(t)), y: mix(knot.y, man.y - 24, smooth(t)) }; });
+  man.reach = null;
+}
+
+async function throwBags() {
+  man.face = 1;
+  say('Moshinaga soldi');
+  const mouth = { x: PARK + 15, y: ROAD - 60 };
+  while (bag.count) {
+    const rest = { x: man.x + 3, y: man.y - 25 };
+    await tween(170, t => { man.reach = { x: rest.x - 9 * smooth(t), y: rest.y }; bag.swing = 0.35 * smooth(t); });
+    await tween(170, t => { man.reach = { x: mix(rest.x - 9, man.x + 14, smooth(t)), y: mix(rest.y, man.y - 38, smooth(t)) }; bag.swing = mix(0.35, -0.7, smooth(t)); });
+    const from = { ...man.hand }, flying = { ...from, turn: -0.7 };
+    bag.count--;
+    thrown.push(flying);
+    tween(330, t => {
+      flying.x = mix(from.x, mouth.x, t);
+      flying.y = mix(from.y, mouth.y, t) - Math.sin(t * Math.PI) * 13;
+      flying.turn = -0.7 - t * 0.9;
+      if (t === 1) thrown.splice(thrown.indexOf(flying), 1);
+    }).catch(() => {}); // boshqa qavat bosilsa, bu harakat ham to'xtaydi
+  }
+  man.reach = null;
+  bag.swing = 0;
+  await pause(380);
+}
+
+// first: odam tanlagan qavat, xodim avval o'sha yerga chiqadi
+async function visit(first, visitNumber) {
+  for (let f = 1; f <= TOP; f++) doors.add(f);
+  Object.assign(man, { visible: false, bend: 0, reach: null });
+  bag.count = bag.swing = thrown.length = 0;
+  mark(first);
+  say(visitNumber > 1 ? "2 kun o'tdi, yana keldik" : 'Keldik');
+  await tween(2300, t => {
     const x = mix(-240, PARK, 1 - (1 - t) ** 2.2);
     truck.wheel += (x - truck.x) / 13;
-    truck.bounce = Math.sin(t * 60) * 0.7 * (1 - t);
+    truck.bounce = Math.sin(t * 45) * 0.7 * (1 - t);
     truck.x = x;
-    wide(clamp(truck.x + 60, 330, 620));
   });
-  await pause(350);
-  // 2. Xodim chiqadi
-  say(floor === 1 ? 'Xodim eshigingizga kelyapti' : `Xodim ${floor}-qavatga chiqyapti`);
-  const path = pathTo(floor, PARK + 120);
-  await walk(path, () => onMan(235));
-  // 3. Xaltani oladi
-  shot = { x: 285, y: floorY(floor) - 34, h: 190 };
-  await pause(300);
-  const knot = { x: bag.x, y: bag.y - 33 * MAN };
-  await tween(900, t => { man.bend = smooth(t); man.reach = { x: mix(man.x - 6, knot.x, smooth(t)), y: mix(man.y - 24, knot.y, smooth(t)) }; });
-  bag.mode = 'hand';
-  say('Xaltani oldi');
-  await tween(900, t => { man.bend = 1 - smooth(t); man.reach = { x: mix(knot.x, man.x - 5, smooth(t)), y: mix(knot.y, man.y - 24, smooth(t)) }; });
-  man.reach = null;
-  await pause(250);
+  say(`Xodim ${first}-qavatga chiqyapti`);
+  await walk([[PARK + 120, GROUND], ...stairs(1, first), [HALL_X, floorY(first)]]);
+  await take(first);
+  // Keyin eng tepadan pastga qarab qolgan qavatlardan yig'adi.
+  let at = first;
+  for (let f = TOP; f >= 1; f--) {
+    if (!doors.has(f)) continue;
+    mark(f);
+    await walk([[HALL_X, floorY(at)], ...stairs(at, f), [HALL_X, floorY(f)]]);
+    await take(f);
+    at = f;
+  }
   lit = 0;
-  // 4. Pastga tushadi va moshinaga soladi
-  if (floor > 1) say('Pastga olib tushyapti');
-  const back = path.slice(0, -1).reverse();
-  await walk([[286, floorY(floor)], ...back.slice(0, -1), [PARK - 20, GROUND + 10]], () => onMan(245));
-  man.face = 1;
-  shot = { x: PARK + 30, y: 400, h: 230 };
-  await pause(300);
-  say('Moshinaga soldi');
-  const rest = { ...man.hand };
-  const mouth = { x: PARK + 15, y: ROAD - 60 };
-  await tween(480, t => { man.reach = { x: rest.x - 9 * smooth(t), y: rest.y - 2 * smooth(t) }; bag.swing = 0.35 * smooth(t); });
-  await tween(420, t => { man.reach = { x: mix(rest.x - 9, man.x + 14, smooth(t)), y: mix(rest.y - 2, man.y - 38, smooth(t)) }; bag.swing = mix(0.35, -0.7, smooth(t)); });
-  const from = { ...man.hand };
-  bag.mode = 'air';
-  await tween(480, t => {
-    bag.x = mix(from.x, mouth.x, t);
-    bag.y = mix(from.y, mouth.y, t) - Math.sin(t * Math.PI) * 13;
-    bag.turn = -0.7 - t * 0.9;
-    man.reach = { x: man.x + 14 - 8 * t, y: man.y - 38 + 14 * t };
-  });
-  bag.mode = 'none';
-  man.reach = null;
-  await pause(450);
-  // 5. Moshina ketadi
-  wide(620);
+  await walk([[HALL_X, floorY(at)], ...stairs(at, 1), [PARK - 20, GROUND + 10]]);
+  await throwBags();
   await walk([[man.x, man.y], [PARK + 24, GROUND + 6], [PARK + 150, GROUND + 6]]);
   man.visible = false;
-  await pause(300);
+  mark(0);
   say('Har 2 kunda yana kelamiz');
-  await tween(3200, t => {
-    const x = PARK + 620 * t ** 2.2;
+  await tween(2300, t => {
+    const x = PARK + 420 * t ** 2.2;
     truck.wheel += (x - truck.x) / 13;
-    truck.bounce = Math.sin(t * 70) * 0.7 * t;
+    truck.bounce = Math.sin(t * 50) * 0.7 * t;
     truck.x = x;
-    wide(620 - 170 * t);
   });
   // Kun o'tadi
-  await tween(1700, t => { night = Math.sin(t * Math.PI); if (t > 0.5) truck.x = -260; });
+  await tween(1300, t => { night = Math.sin(t * Math.PI); if (t > 0.5) { truck.x = -260; for (let f = 1; f <= TOP; f++) doors.add(f); } });
   night = 0;
 }
 
-const ORDER = [3, 2, 4, 1, 5];
 async function loop(first) {
   tasks = [];
   const id = ++run;
   night = 0;
   truck.x = -260;
   try {
-    for (let n = 1, i = first ? ORDER.indexOf(first) : 0; ; n++, i++) await visit(ORDER[i % 5], n);
+    for (let n = 1; ; n++) await visit(n === 1 && first || TOP, n);
   } catch (e) { if (e !== STOP || id === run) throw e; }
 }
 
 function update(dt) {
-  clock += dt;
   let left = dt * 1000;
   // Bitta kadrda qisqa harakat tugasa, keyingisi keyingi kadrda boshlanadi.
   for (const task of [...tasks]) {
@@ -460,7 +459,7 @@ function resize() {
 
 async function start() {
   started = true;
-  const scale = clamp(canvas.clientHeight * Math.min(devicePixelRatio || 1, 2) / 230, 1.5, 2.6);
+  const scale = clamp(canvas.clientHeight * Math.min(devicePixelRatio || 1, 2) / WORLD_H, 1, 2.6);
   await document.fonts.ready;
   const [house, body] = await Promise.all([
     load(canvas.dataset.uy, WORLD_W, WORLD_H, scale),
@@ -477,7 +476,7 @@ async function start() {
   resize();
   if (calm) {
     Object.assign(man, { visible: true, x: 292, y: floorY(3), face: -1 });
-    Object.assign(bag, { mode: 'door', x: 266, y: floorY(3) });
+    for (let f = 1; f <= TOP; f++) doors.add(f);
     truck.x = PARK;
     lit = 3;
     say('Xodim eshigingizgacha chiqadi');
@@ -496,7 +495,7 @@ $('qavatlar').addEventListener('click', event => {
     for (const b of document.querySelectorAll('#qavatlar button')) b.setAttribute('aria-pressed', String(b === event.target));
     return;
   }
-  if (calm) { man.y = floorY(floor); bag.y = man.y; lit = floor; render(0); return; }
+  if (calm) { man.y = floorY(floor); mark(floor); render(0); return; }
   loop(floor);
 });
 new ResizeObserver(resize).observe(canvas);

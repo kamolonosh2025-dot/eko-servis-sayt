@@ -1,4 +1,4 @@
-import { $, DEMO, api, bindForm, el, formatPhone } from './common.js?v=261223083458';
+import { $, DEMO, api, bindForm, el, formatPhone } from './common.js?v=261223085114';
 
 const SETTINGS = ['haqida', 'tartib', 'tayyorlash', 'tolov', 'telefon'];
 let customers = [];
