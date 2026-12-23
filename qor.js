@@ -1,15 +1,15 @@
-// Yomg'ir aralash laylak qor: bir-biriga yopishgan mayda kristallardan iborat momiq parchalar mayin shabadada sal qiyalab, sekin tushadi.
+// Yomg'ir aralash qalin qor: yuzlab mayda momiq parchalar mayin shabadada sal qiyalab, sekin tushadi.
 // Yozuv, maydon va tugmalarning ortidan o'tadi, bosishga xalaqit bermaydi.
 const canvas = document.getElementById('qor');
 const FRAME = 1000 / 30;
 const rand = (a, b) => a + Math.random() * (b - a);
 
-// Uzoqdagi qor mayda, xira va sekin; yaqindagisi yirik va tezroq. Ko'pchiligi mayda, yirigi kam: hayotda ham shunday.
+// Uzoqdagi qor mayda va sekin; yaqindagisi yirikroq va tezroq. Hammasi mayda, lekin juda ko'p.
 const LAYERS = [
-  { share: 0.44, size: [6, 10], speed: [15, 22], alpha: 0.8, sway: 4, detail: 24 },
-  { share: 0.33, size: [13, 22], speed: [24, 33], alpha: 0.95, sway: 9, detail: 52 },
-  { share: 0.18, size: [27, 42], speed: [35, 47], alpha: 1, sway: 15, detail: 96 },
-  { share: 0.05, size: [50, 68], speed: [54, 68], alpha: 0.8, sway: 22, detail: 148 },
+  { share: 0.4, size: [4.5, 6.5], speed: [26, 38], alpha: 0.95, sway: 5 },
+  { share: 0.34, size: [6.5, 8.9], speed: [40, 56], alpha: 1, sway: 9 },
+  { share: 0.19, size: [9, 13], speed: [58, 76], alpha: 1, sway: 14 },
+  { share: 0.07, size: [14, 20], speed: [80, 100], alpha: 1, sway: 20 },
 ];
 
 function sheet(size) {
@@ -38,7 +38,7 @@ function clump() {
     g.fillRect(x - r, y - r, 2 * r, 2 * r);
   };
   // Pastki soya tomoni havorang, usti oppoq: oq fonda ham hajmi bilinadi.
-  for (const [x, y, r] of puffs) soft(x + 3, y + 7, r * 1.35, '78 138 184', 0.4, 0.4);
+  for (const [x, y, r] of puffs) soft(x + 3, y + 7, r * 1.35, '70 134 184', 0.45, 0.4);
   g.lineCap = 'round';
   for (const [color, width, move] of [['100 154 194 / .6', 2.6, 1.6], ['255 255 255 / .95', 1.8, 0]]) {
     g.strokeStyle = `rgb(${color})`;
@@ -55,6 +55,20 @@ function clump() {
   return c;
 }
 
+// Mayda parcha: oppoq yumshoq zarra, pasti ko'kish. Oq fonda ham, ko'k osmonda ham ko'rinadi.
+function dot() {
+  const [c, g] = sheet(48);
+  for (const [x, y, r, color, core] of [[24.5, 26, 21, '104 160 202', 0.35], [23.5, 22, 19, '255 255 255', 0.68]]) {
+    const fill = g.createRadialGradient(x, y, 0, x, y, r);
+    fill.addColorStop(0, `rgb(${color})`);
+    fill.addColorStop(core, `rgb(${color} / .95)`);
+    fill.addColorStop(1, `rgb(${color} / 0)`);
+    g.fillStyle = fill;
+    g.fillRect(0, 0, 48, 48);
+  }
+  return c;
+}
+
 function resized(image, size) {
   const [c, g] = sheet(size);
   g.imageSmoothingQuality = 'high';
@@ -62,11 +76,14 @@ function resized(image, size) {
   return c;
 }
 
-if (document.documentElement.classList.contains('qish') && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+if (document.documentElement.classList.contains('qish')) {
+  // Telefonda "harakatni kamaytirish" yoqilgan bo'lsa ham qor yog'adi: sekin, tik, yomg'irsiz va tebranmasdan.
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const ctx = canvas.getContext('2d');
   const clumps = Array.from({ length: 12 }, clump);
-  const sprites = LAYERS.map(layer => clumps.map(c => resized(c, layer.detail)));
-  let W = 0, H = 0, ratio = Math.min(devicePixelRatio || 1, 2), flakes = [], last = 0, frames = 0, spent = 0, clock = rand(0, 100);
+  const small = dot();
+  const sprites = LAYERS.map(({ size }) => size[1] < 9 ? [resized(small, Math.ceil(size[1] * 2))] : clumps.map(c => resized(c, size[1] * 2 + 8)));
+  let W = 0, H = 0, total = 0, ratio = Math.min(devicePixelRatio || 1, 2), flakes = [], last = 0, frames = 0, spent = 0, clock = rand(0, 100);
 
   // Qorga aralash mayda yomg'ir: yarim shaffof, sal qiya chiziqlar.
   const rain = Array.from({ length: Math.min(110, Math.max(45, Math.round(innerWidth / 12))) }, () => ({ x: Math.random(), y: Math.random(), near: Math.random() }));
@@ -105,7 +122,7 @@ if (document.documentElement.classList.contains('qish') && !matchMedia('(prefers
   function flake(z, y) {
     const layer = LAYERS[z], near = Math.random();
     return {
-      layer, x: rand(-40, W + 40), y, sprite: sprites[z][Math.floor(Math.random() * clumps.length)],
+      layer, x: rand(-40, W + 40), y, sprite: sprites[z][Math.floor(Math.random() * sprites[z].length)],
       size: layer.size[0] + (layer.size[1] - layer.size[0]) * near ** 1.5,
       speed: rand(...layer.speed), phase: rand(0, 6.3), pace: rand(0.5, 1.1),
       vx: 0, vy: 0, angle: rand(0, 6.3), turn: rand(-0.5, 0.5), tumble: rand(0.4, 1.1),
@@ -118,7 +135,7 @@ if (document.documentElement.classList.contains('qish') && !matchMedia('(prefers
     H = canvas.offsetHeight;
     canvas.width = Math.round(W * ratio);
     canvas.height = Math.round(H * ratio);
-    const total = Math.min(360, Math.max(140, Math.round(W * H / 2350)));
+    total = Math.min(1700, Math.max(700, Math.round(W * H / 640)));
     flakes = LAYERS.flatMap((layer, z) => Array.from({ length: Math.round(total * layer.share) }, () => flake(z, rand(0, H))));
   }
   function frame(now) {
@@ -127,29 +144,29 @@ if (document.documentElement.classList.contains('qish') && !matchMedia('(prefers
     if (now - last < FRAME - 2) return;
     const gap = last ? now - last : 0;
     last = now;
-    const dt = Math.min(0.1, gap / 1000);
+    const dt = Math.min(0.1, gap / 1000) * (calm ? 0.45 : 1);
     // Qurilma ulgurmayotgan bo'lsa, avval aniqlik, keyin parchalar soni kamaytiriladi.
     if (gap < 1000) { spent += gap; frames++; }
     if (frames === 60) {
       if (spent / frames > 48) {
         if (ratio > 1) { ratio = Math.max(1, ratio - 0.5); resize(true); }
-        else if (flakes.length > 45) flakes = flakes.filter((f, i) => i % 3);
+        else if (flakes.length > total * 0.6) flakes = flakes.filter((f, i) => i % 6); // qor hech qachon siyrak bo'lib qolmaydi
       }
       frames = spent = 0;
     }
     clock += dt;
     // Shabada to'xtamaydi, kuchi sezilar-sezilmas o'zgarib turadi.
-    const wind = 15 + 6 * Math.sin(clock * 0.19) + 4 * Math.sin(clock * 0.47 + 2) + 2 * Math.sin(clock * 1.1);
+    const wind = calm ? 0 : 15 + 6 * Math.sin(clock * 0.19) + 4 * Math.sin(clock * 0.47 + 2) + 2 * Math.sin(clock * 1.1);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    drawRain(wind, dt);
+    if (!calm) drawRain(wind, dt);
     hand.vx *= 0.8;
     hand.vy *= 0.8;
     for (const f of flakes) {
       const { layer } = f, near = layer.sway / 13;
       f.phase += dt * f.pace;
       // Yassi parcha havoda "suzadi": yon tomonga ketganda sekinlashadi.
-      const drift = Math.cos(f.phase) * layer.sway * f.pace;
+      const drift = calm ? 0 : Math.cos(f.phase) * layer.sway * f.pace;
       const dx = f.x - hand.x, dy = f.y - hand.y, close = 1 - Math.hypot(dx, dy) / 110;
       if (close > 0) {
         f.vx += (hand.vx * 5 + dx * 0.7) * close * dt * 9;
@@ -162,9 +179,14 @@ if (document.documentElement.classList.contains('qish') && !matchMedia('(prefers
       f.angle += (f.turn + drift * 0.012) * dt;
       if (f.y > H + f.size) Object.assign(f, flake(LAYERS.indexOf(layer), -f.size));
       if (f.x > W + 80) f.x = -70; else if (f.x < -80) f.x = W + 70;
+      ctx.globalAlpha = layer.alpha;
+      if (f.size < 9) { // mayda zarra dumaloq, uni aylantirish shart emas
+        ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+        ctx.drawImage(f.sprite, f.x - f.size / 2, f.y - f.size / 2, f.size, f.size);
+        continue;
+      }
       const c = Math.cos(f.angle) * f.size * ratio, s = Math.sin(f.angle) * f.size * ratio;
       const flat = 0.78 + 0.22 * Math.sin(f.phase * f.tumble + f.size); // sekin ag'dariladi
-      ctx.globalAlpha = layer.alpha;
       ctx.setTransform(c, s, -s * flat, c * flat, f.x * ratio, f.y * ratio);
       ctx.drawImage(f.sprite, -0.5, -0.5, 1, 1);
     }
