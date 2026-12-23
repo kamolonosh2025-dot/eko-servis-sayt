@@ -1,5 +1,5 @@
-import { $, DEMO, api, bindForm, el, formatPhone } from './common.js?v=261223085114';
-import { NARX } from './config.js?v=261223085114';
+import { $, DEMO, api, bindForm, el, formatPhone } from './common.js?v=261223085911';
+import { NARX } from './config.js?v=261223085911';
 
 const VIEWS = ['bosh', 'royxat', 'tanishuv'];
 const SECTIONS = [
