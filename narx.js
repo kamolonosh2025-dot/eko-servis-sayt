@@ -1,6 +1,7 @@
 // "Narxni bilish": butun ekranli qisqa yangilik. Ekranga bosilsa, darhol narxga o'tadi.
-import { $ } from './common.js?v=261223105906';
-import { NARX } from './config.js?v=261223105906';
+import { $ } from './common.js?v=261223110341';
+import { NARX } from './config.js?v=261223110341';
+import { t, write } from './til.js?v=261223110341';
 
 const box = $('narx'), canvas = box.querySelector('canvas'), ctx = canvas.getContext('2d');
 const line = box.querySelector('.gap'), sum = box.querySelector('.summa');
@@ -9,27 +10,32 @@ const winter = document.documentElement.classList.contains('qish');
 const COLORS = ['#d0131f', '#f04438', '#a6dc2a', '#4c9a1a', '#0a4a27', '#ffc53d'];
 let W = 0, H = 0, bits = [], timers = [], opened = 0, last = 0, moving = false;
 
-for (const el of document.querySelectorAll('[data-narx]')) el.textContent = NARX;
-$('narx-izoh').textContent = winter
+write($('narx-izoh'), winter
   ? "Qishda musor deb sovuqqa chiqmaysiz. Har 2 kunda o'zimiz eshigingizdan olib ketamiz."
-  : "Musor deb pastga tushmaysiz. Har 2 kunda o'zimiz eshigingizdan olib ketamiz.";
+  : "Musor deb pastga tushmaysiz. Har 2 kunda o'zimiz eshigingizdan olib ketamiz.");
 
 // Raqamlar birin-ketin uriladi, ekran o'quvchi dastur esa yaxlit o'qiydi.
-const [, number, unit] = NARX.match(/^([\d ]+) (.*)$/);
-let order = 0;
-sum.setAttribute('role', 'text');
-sum.setAttribute('aria-label', NARX);
-sum.replaceChildren(...[...number.split(' '), unit].map((word, i, all) => {
-  const part = document.createElement('span');
-  if (i === all.length - 1) part.className = 'birlik';
-  for (const letter of i === all.length - 1 ? [word] : word) {
-    const piece = document.createElement('i');
-    piece.textContent = letter;
-    piece.style.setProperty('--n', order++);
-    part.append(piece);
-  }
-  return part;
-}));
+const [, number, currency] = NARX.match(/^([\d ]+) (.*)$/);
+function showPrice() {
+  const unit = t(currency), price = number + ' ' + unit;
+  for (const el of document.querySelectorAll('[data-narx]')) el.textContent = price;
+  let order = 0;
+  sum.setAttribute('role', 'text');
+  sum.setAttribute('aria-label', price);
+  sum.replaceChildren(...[...number.split(' '), unit].map((word, i, all) => {
+    const part = document.createElement('span');
+    if (i === all.length - 1) part.className = 'birlik';
+    for (const letter of i === all.length - 1 ? [word] : word) {
+      const piece = document.createElement('i');
+      piece.textContent = letter;
+      piece.style.setProperty('--n', order++);
+      part.append(piece);
+    }
+    return part;
+  }));
+}
+showPrice();
+document.addEventListener('til', showPrice);
 
 function size() {
   const ratio = Math.min(devicePixelRatio || 1, 2);
@@ -103,7 +109,7 @@ function move(list) {
 }
 
 function say(text) {
-  line.textContent = text;
+  line.textContent = t(text);
   line.classList.remove('yangi');
   void line.offsetWidth; // animatsiya qaytadan boshlansin
   line.classList.add('yangi');

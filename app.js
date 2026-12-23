@@ -1,15 +1,14 @@
-import { $, DEMO, api, bindForm, el, formatPhone } from './common.js?v=261223105906';
-import { NARX } from './config.js?v=261223105906';
+import { $, DEMO, api, bindForm, el, formatPhone } from './common.js?v=261223110341';
+import { NARX } from './config.js?v=261223110341';
+import { dayMonth, dayName, t, uzbek, weekday, write } from './til.js?v=261223110341';
 
 const VIEWS = ['bosh', 'royxat', 'tanishuv'];
 const SECTIONS = [
   ['haqida', 'Eko servis haqida', 'Maishiy chiqindini eshigingiz oldidan olib ketamiz.'],
   ['tartib', 'Olib ketish tartibi', "Har 2 kunda maxsus xodimlar belgilangan soatda kelib, chiqindini eshigingiz oldidan o'zlari olib ketadi. Qaysi qavatda turishingizdan qat'i nazar, chiqib olishadi."],
   ['tayyorlash', 'Chiqindini tayyorlash', ''],
-  ['tolov', "To'lov va aloqa", `Xizmat narxi: bir oyga ${NARX}.`],
+  ['tolov', "To'lov va aloqa", 'Xizmat narxi: bir oyga'],
 ];
-const WEEKDAYS = ['Yakshanba', 'Dushanba', 'Seshanba', 'Chorshanba', 'Payshanba', 'Juma', 'Shanba'];
-const MONTHS = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'];
 
 // Oxirgi ma'lumot telefonda saqlanadi: sahifa darhol ochiladi, jadvaldan yangisi keyin keladi.
 const SAVED = 'eko-saqlangan';
@@ -34,30 +33,30 @@ function days() {
 function nextText() {
   const [first] = days();
   const d = new Date(first);
-  const left = (d - todayMs()) / DAY;
-  return `Keyingi olib ketish: ${['bugun', 'ertaga'][left] ?? WEEKDAYS[d.getUTCDay()].toLowerCase()}, ${d.getUTCDate()}-${MONTHS[d.getUTCMonth()]}`;
+  return `${t('Keyingi olib ketish:')} ${dayName(d, (d - todayMs()) / DAY)}, ${dayMonth(d)}`;
 }
 
 function dayCard(iso) {
   const d = new Date(iso + 'T00:00:00Z');
-  const li = el('li', '', d.getUTCDate() + '-' + MONTHS[d.getUTCMonth()]);
-  li.append(el('span', '', WEEKDAYS[d.getUTCDay()]));
+  const li = el('li', '', dayMonth(d));
+  li.append(el('span', '', weekday(d)));
   return li;
 }
 
+const price = () => NARX.replace("so'm", t("so'm"));
 function sectionRow([key, title, base]) {
   const row = el('div', 't');
   const content = el('div');
-  content.append(el('h3', '', title));
-  for (const text of [base, info[key], key === 'tolov' && info.telefon && 'Telefon: ' + formatPhone(info.telefon)]) {
+  content.append(el('h3', '', t(title)));
+  for (const text of [key === 'tolov' ? `${t(base)} ${price()}.` : t(base), info[key], key === 'tolov' && info.telefon && t('Telefon:') + ' ' + formatPhone(info.telefon)]) {
     if (text) content.append(el('p', 'pre', text));
   }
   row.append(content);
-  if (me?.oqilgan.includes(key)) row.append(el('span', 'done', "✓ O'qildi"));
+  if (me?.oqilgan.includes(key)) row.append(el('span', 'done', t("✓ O'qildi")));
   else if (me) {
-    const button = el('button', 'alt', "O'qib chiqdim");
+    const button = el('button', 'alt', t("O'qib chiqdim"));
     button.type = 'button';
-    button.setAttribute('aria-label', title + ": o'qib chiqdim");
+    button.setAttribute('aria-label', t(title) + ': ' + t("O'qib chiqdim"));
     button.onclick = async () => {
       // Belgi darhol qo'yiladi, jadvalga keyin yoziladi.
       changed = true;
@@ -71,7 +70,7 @@ function sectionRow([key, title, base]) {
         if (e.status === 401) { me = null; save(); go('royxat'); return; }
         me.oqilgan = me.oqilgan.filter(k => k !== key);
         draw();
-        $('tp').textContent = e.xato;
+        $('tp').textContent = t(e.xato);
       }
     };
     row.append(button);
@@ -89,17 +88,17 @@ function draw() {
     else a.removeAttribute('aria-current');
   }
   for (const a of document.querySelectorAll('.guest')) a.hidden = !!me;
-  $('nav-tan').textContent = me ? 'Mening sahifam' : 'Tanishuv';
+  $('nav-tan').textContent = t(me ? 'Mening sahifam' : 'Tanishuv');
   drawPanel();
   $('narx-hop').href = me ? '#tanishuv' : '#royxat';
-  $('narx-hop').textContent = me ? "Olib ketish kunlarini ko'rish" : "Hop, ro'yxatdan o'taman";
+  $('narx-hop').textContent = t(me ? "Olib ketish kunlarini ko'rish" : "Hop, ro'yxatdan o'taman");
   for (const button of document.querySelectorAll('[data-cta]')) {
     button.href = me ? '#tanishuv' : '#royxat';
-    button.textContent = me ? "Olib ketish kunlarini ko'rish" : "Ro'yxatdan o'tish";
+    button.textContent = t(me ? "Olib ketish kunlarini ko'rish" : "Ro'yxatdan o'tish");
   }
 
   const visible = SECTIONS.filter(([key, , base]) => base || info[key] || (key === 'tolov' && info.telefon));
-  $('th').textContent = me ? 'Xush kelibsiz, ' + me.ism : 'Eko servis bilan tanishuv';
+  $('th').textContent = me ? t('Xush kelibsiz,') + ' ' + me.ism : t('Eko servis bilan tanishuv');
   $('jad').hidden = $('jarayon').hidden = !me;
   $('t-royxat').hidden = !!me;
   $('keyingi-bosh').hidden = !me;
@@ -110,9 +109,9 @@ function draw() {
     // Google kalendar: har 2 kunda takrorlanadigan eslatma.
     const day = days()[0].replaceAll('-', '');
     const after = new Date(Date.parse(days()[0]) + DAY).toISOString().slice(0, 10).replaceAll('-', '');
-    if ($('eslatma')) $('eslatma').href = 'https://calendar.google.com/calendar/render?' + new URLSearchParams({ action: 'TEMPLATE', text: 'Eko-Servis: chiqindi olib ketiladi', dates: day + '/' + after, recur: 'RRULE:FREQ=DAILY;INTERVAL=2' });
-    $('joy').textContent = 'Manzil: ' + me.hudud + ', ' + me.manzil;
-    $('tp').textContent = visible.length + " bo'limdan " + read + " tasi o'qildi.";
+    if ($('eslatma')) $('eslatma').href = 'https://calendar.google.com/calendar/render?' + new URLSearchParams({ action: 'TEMPLATE', text: t('Eko-Servis: chiqindi olib ketiladi'), dates: day + '/' + after, recur: 'RRULE:FREQ=DAILY;INTERVAL=2' });
+    $('joy').textContent = t('Manzil:') + ' ' + t(me.hudud) + ', ' + me.manzil;
+    $('tp').textContent = t(`Bo'limlar soni ${visible.length}, o'qildi`) + ': ' + read;
     $('tb').style.width = (read / visible.length) * 100 + '%';
   }
   $('tl').replaceChildren(...visible.map(sectionRow));
@@ -121,7 +120,7 @@ function draw() {
   if (info.telefon) {
     const link = el('a', '', formatPhone(info.telefon));
     link.href = 'tel:' + formatPhone(info.telefon).replaceAll(' ', '');
-    $('aloqa').replaceChildren('Aloqa: ', link);
+    $('aloqa').replaceChildren(t('Aloqa:') + ' ', link);
   }
 }
 
@@ -147,7 +146,9 @@ const watcher = new IntersectionObserver(entries => {
 function drawPanel() { $('panel').inert = $('v-bosh').hidden || [...inSight.values()].includes(true); }
 for (const target of inSight.keys()) watcher.observe(target);
 
+const DISTRICTS = [...document.querySelectorAll('.tumanlar button')].map(button => button.value);
 const signUp = bindForm('royxat', { ism: 'ism', tel: 'tel', hudud: 'hudud', manzil: 'manzil' }, async values => {
+  values.hudud = uzbek(values.hudud, DISTRICTS); // jadvalda tuman nomi doim bir xil yoziladi
   me = await api('royxat', values);
   changed = true;
   save();
@@ -166,7 +167,7 @@ function progress() {
   }
   document.querySelectorAll('.qadamlar i').forEach((bar, i) => bar.classList.toggle('bor', i < count));
   $('f-royxat').classList.toggle('hammasi', count === 4);
-  $('tayyor-soni').textContent = ["4 ta katakni to'ldirasiz, xolos", "Zo'r, yana 3 ta qoldi", 'Yarmi tayyor, yana 2 ta', 'Oxirgi bitta katak qoldi', 'Hammasi tayyor, endi tugmani bosing'][count];
+  write($('tayyor-soni'), ["4 ta katakni to'ldirasiz, xolos", "Zo'r, yana 3 ta qoldi", 'Yarmi tayyor, yana 2 ta', 'Oxirgi bitta katak qoldi', 'Hammasi tayyor, endi tugmani bosing'][count]);
 }
 signUp.addEventListener('input', progress);
 signUp.addEventListener('reset', () => setTimeout(progress));
@@ -186,8 +187,8 @@ $('tel').addEventListener('input', event => {
 $('ulash').onclick = async () => {
   const url = new URL('.', location.href).href;
   try {
-    if (navigator.share) await navigator.share({ title: 'Eko-Servis', text: "Chiqindini har 2 kunda eshik oldidan olib ketishadi. Ro'yxatdan o'ting:", url });
-    else { await navigator.clipboard.writeText(url); $('ulash').textContent = 'Havola nusxalandi'; }
+    if (navigator.share) await navigator.share({ title: 'Eko-Servis', text: t("Chiqindini har 2 kunda eshik oldidan olib ketishadi. Ro'yxatdan o'ting:"), url });
+    else { await navigator.clipboard.writeText(url); write($('ulash'), 'Havola nusxalandi'); }
   } catch { /* odam ulashishni bekor qildi */ }
 };
 
@@ -195,7 +196,7 @@ $('ulash').onclick = async () => {
 const districts = $('tumanlar');
 function openDistricts() {
   if (districts.open) return;
-  for (const button of districts.querySelectorAll('.tumanlar button')) button.setAttribute('aria-pressed', String(button.value === $('hudud').value));
+  for (const button of districts.querySelectorAll('.tumanlar button')) button.setAttribute('aria-pressed', String(button.value === uzbek($('hudud').value, DISTRICTS)));
   $('hudud').setAttribute('aria-expanded', 'true');
   districts.showModal();
   (districts.querySelector('[aria-pressed=true]') ?? districts.querySelector('.tumanlar button')).focus({ preventScroll: true });
@@ -210,9 +211,15 @@ districts.addEventListener('click', event => {
   if (!button && event.target !== districts) return; // ro'yxat orasidagi bo'sh joy
   districts.close();
   if (!button?.value) return;
-  $('hudud').value = button.value;
+  $('hudud').value = t(button.value);
   $('hudud').dispatchEvent(new Event('input', { bubbles: true }));
   if (!$('manzil').value) $('manzil').focus();
+});
+
+// Til almashsa: yozilgan ma'lumot joyida qoladi, faqat tuman nomi tarjima bo'ladi.
+document.addEventListener('til', () => {
+  if ($('hudud').value) $('hudud').value = t(uzbek($('hudud').value, DISTRICTS));
+  draw();
 });
 
 progress();

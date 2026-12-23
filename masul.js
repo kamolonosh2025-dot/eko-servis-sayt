@@ -1,4 +1,5 @@
-import { $, DEMO, api, bindForm, el, formatPhone } from './common.js?v=261223105906';
+import { $, DEMO, api, bindForm, el, formatPhone, setError } from './common.js?v=261223110341';
+import { t, write } from './til.js?v=261223110341';
 
 const SETTINGS = ['haqida', 'tartib', 'tayyorlash', 'tolov', 'telefon'];
 let customers = [];
@@ -15,16 +16,16 @@ function show(view) {
 
 async function load() {
   customers = await call('mijozlar');
-  $('e-panel').textContent = '';
+  setError('panel', '');
   drawList();
 }
 
 function onError(e) {
-  if (e.status === 401) { parol = ''; sessionStorage.removeItem('eko-parol'); customers = []; $('ml').replaceChildren(); show('kirish'); } else $('e-panel').textContent = e.xato;
+  if (e.status === 401) { parol = ''; sessionStorage.removeItem('eko-parol'); customers = []; $('ml').replaceChildren(); show('kirish'); } else setError('panel', e.xato);
 }
 
 function action(label, className, run) {
-  const button = el('button', className, label);
+  const button = el('button', className, t(label));
   button.type = 'button';
   button.onclick = async () => {
     button.disabled = true;
@@ -43,7 +44,7 @@ function customerRow(c) {
   small.append(phone);
   who.append(small);
   const where = el('span', '', c.manzil);
-  where.append(el('small', '', c.hudud));
+  where.append(el('small', '', t(c.hudud)));
 
   const actions = el('div', 'act');
   const move = action(c.keyin ? "Bugunga o'tkazish" : "Ertaga o'tkazish", 'alt', async () => { await call('kun', { id: c.id }); c.keyin = 1 - c.keyin; drawList(); });
@@ -51,8 +52,8 @@ function customerRow(c) {
     // Tasodifiy bosishdan saqlash uchun o'chirish ikki bosishda bajariladi.
     if (!button.dataset.sure) {
       button.dataset.sure = '1';
-      button.textContent = "Ha, butunlay o'chirilsin";
-      setTimeout(() => { delete button.dataset.sure; button.textContent = "O'chirish"; }, 5000);
+      button.textContent = t("Ha, butunlay o'chirilsin");
+      setTimeout(() => { delete button.dataset.sure; button.textContent = t("O'chirish"); }, 5000);
       return;
     }
     await call('ochirish', { id: c.id });
@@ -60,7 +61,7 @@ function customerRow(c) {
     drawList();
   });
   actions.append(move, remove);
-  row.append(who, where, el('span', '', c.keyin ? 'Ertaga' : 'Bugun'), actions);
+  row.append(who, where, el('span', '', t(c.keyin ? 'Ertaga' : 'Bugun')), actions);
   return row;
 }
 
@@ -75,9 +76,9 @@ function visible() {
 function drawList() {
   const found = visible();
   const today = customers.filter(c => c.keyin === 0).length;
-  $('mp').textContent = `Jami ${customers.length} ta manzil. Bugun ${today} tasidan, ertaga ${customers.length - today} tasidan chiqindi olib ketiladi.`;
+  $('mp').textContent = `${t('Jami manzil:')} ${customers.length}. ${t('Bugun:')} ${today}. ${t('Ertaga:')} ${customers.length - today}.`;
   $('ml').replaceChildren(...(found.length ? found.map(customerRow)
-    : [el('p', 'hint', customers.length ? 'Hech kim topilmadi.' : "Hali hech kim ro'yxatdan o'tmagan.")]));
+    : [el('p', 'hint', t(customers.length ? 'Hech kim topilmadi.' : "Hali hech kim ro'yxatdan o'tmagan."))]));
 }
 
 async function open() {
@@ -95,13 +96,13 @@ const signIn = bindForm('kirish', { parol: 'parol' }, async values => {
 const settings = bindForm('sozlama', Object.fromEntries(SETTINGS.map(k => [k, k])), async values => {
   try {
     info = Promise.resolve(await call('sozlama', values));
-    $('saqlandi').textContent = 'Saqlandi.';
+    write($('saqlandi'), 'Saqlandi.');
   } catch (e) {
     if (e.status === 401) onError(e);
     throw e;
   }
 });
-settings.addEventListener('input', () => { $('saqlandi').textContent = ''; });
+settings.addEventListener('input', () => { write($('saqlandi'), ''); });
 // Ro'yxatni xodimlarga Telegram orqali yuborish uchun.
 $('nusxa').onclick = async () => {
   const list = visible();
@@ -109,11 +110,12 @@ $('nusxa').onclick = async () => {
   try {
     if (!list.length) throw 0;
     await navigator.clipboard.writeText(text);
-    $('nusxalandi').textContent = list.length + ' ta manzil nusxalandi.';
-  } catch { $('nusxalandi').textContent = list.length ? "Nusxalab bo'lmadi." : "Ro'yxat bo'sh."; }
+    $('nusxalandi').textContent = `${t('Nusxalangan manzillar:')} ${list.length}`;
+  } catch { $('nusxalandi').textContent = t(list.length ? "Nusxalab bo'lmadi." : "Ro'yxat bo'sh."); }
 };
 $('q').oninput = $('kf').onchange = drawList;
+document.addEventListener('til', () => { if (!$('v-panel').hidden) { drawList(); $('nusxalandi').textContent = ''; } });
 $('chiqish').onclick = () => onError({ status: 401 });
 
-if (parol || DEMO) open().catch(e => { onError(e); show('kirish'); $('e-kirish').textContent = e.status === 401 ? '' : e.xato; });
+if (parol || DEMO) open().catch(e => { onError(e); show('kirish'); setError('kirish', e.status === 401 ? '' : e.xato); });
 else show('kirish');

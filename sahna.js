@@ -1,6 +1,7 @@
 // Jonli rasm: moshina keladi, xodim hamma qavatdan xaltalarni yig'ib tushadi, moshinaga soladi, moshina ketadi. Keyin yana qaytadan.
 // Butun uy doim ko'rinib turadi, rasm yaqinlashmaydi.
-import { $ } from './common.js?v=261223105906';
+import { $ } from './common.js?v=261223110341';
+import { write } from './til.js?v=261223110341';
 
 const canvas = $('sahna');
 const ctx = canvas.getContext('2d');
@@ -318,7 +319,7 @@ function stairs(from, to) {
   for (let f = from; f !== to; f += step) points.push([TURN_X, (floorY(f) + floorY(f + step)) / 2], [STAIR_X, floorY(f + step)]);
   return points;
 }
-const say = text => { $('sahna-gap').textContent = text; };
+const say = text => write($('sahna-gap'), text);
 function mark(floor) {
   lit = floor;
   for (const b of document.querySelectorAll('#qavatlar button')) b.setAttribute('aria-pressed', String(Number(b.dataset.qavat) === floor));

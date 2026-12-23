@@ -1,4 +1,5 @@
-import { API_URL } from './config.js?v=261223105906';
+import { API_URL } from './config.js?v=261223110341';
+import { t, write } from './til.js?v=261223110341';
 
 export const $ = id => document.getElementById(id);
 
@@ -21,7 +22,7 @@ const token = {
 
 // parol faqat mas'ul so'rovlarida yuboriladi.
 export async function api(amal, body = {}, parol) {
-  if (DEMO) return (await import('./demo.js?v=261223105906')).demo(amal, body);
+  if (DEMO) return (await import('./demo.js?v=261223110341')).demo(amal, body);
   if (amal === 'men' && !token.get()) throw { status: 401 };
   let answer;
   try {
@@ -37,7 +38,7 @@ export async function api(amal, body = {}, parol) {
 }
 
 export function setError(id, message) {
-  $('e-' + id).textContent = message;
+  write($('e-' + id), message);
   $(id)?.setAttribute('aria-invalid', String(!!message));
 }
 
@@ -45,24 +46,24 @@ export function setError(id, message) {
 export function bindForm(name, fields, submit) {
   const form = $('f-' + name);
   const button = form.querySelector('button');
-  const label = button.textContent;
   for (const id of Object.values(fields)) $(id).addEventListener('input', () => setError(id, ''));
   form.addEventListener('submit', async event => {
     event.preventDefault();
     if (button.disabled) return;
     for (const id of Object.values(fields)) setError(id, '');
-    $('e-' + name).textContent = '';
+    setError(name, '');
     button.disabled = true;
-    button.textContent = 'Kuting...';
+    const label = button.firstChild;
+    button.replaceChildren(t('Kuting...'));
     try {
       await submit(Object.fromEntries(Object.entries(fields).map(([key, id]) => [key, $(id).value])));
     } catch (e) {
       const id = fields[e.maydon];
       if (id) { setError(id, e.xato); $(id).focus(); }
-      else $('e-' + name).textContent = e.xato ?? 'Xatolik yuz berdi.';
+      else setError(name, e.xato ?? 'Xatolik yuz berdi.');
     } finally {
       button.disabled = false;
-      button.textContent = label;
+      button.replaceChildren(label);
     }
   });
   return form;

@@ -241,6 +241,7 @@ if (document.documentElement.classList.contains('qish')) {
       if (list.some(({ target }) => !target.parentElement?.closest('.kadr') && target.id !== 'sahna-gap')) changed();
     }).observe(document.querySelector('main'), { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'open'] });
     addEventListener('resize', changed);
+    document.fonts.addEventListener('loadingdone', changed); // ruscha harflar shrifti keyinroq yuklanadi
     if (calm) return;
     // Muzdek yaltirash: ko'rinib turgan sarlavhalardan navbat bilan o'tadi, qolgan paytda hech narsa ishlamaydi.
     setInterval(() => {
