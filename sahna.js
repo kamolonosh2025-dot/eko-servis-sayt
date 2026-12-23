@@ -1,7 +1,7 @@
 // Jonli rasm: moshina keladi, xodim hamma qavatdan xaltalarni yig'ib tushadi, moshinaga soladi, moshina ketadi. Keyin yana qaytadan.
 // Butun uy doim ko'rinib turadi, rasm yaqinlashmaydi.
-import { $ } from './common.js?v=261223115639';
-import { write } from './til.js?v=261223115639';
+import { $ } from './common.js?v=261223120223';
+import { write } from './til.js?v=261223120223';
 
 const canvas = $('sahna');
 const ctx = canvas.getContext('2d');

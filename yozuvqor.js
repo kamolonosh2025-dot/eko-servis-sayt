@@ -162,7 +162,7 @@ if (document.documentElement.classList.contains('qish')) {
         return i < 1 || b[0] === a[0] ? b[1] : a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]);
       };
       // Muzning notekis qirrali usti
-      const high = Math.min(size * 0.36, size * 0.13 + wide * 0.34), top = [];
+      const high = Math.min(PAD - 6, size * 0.36, size * 0.13 + wide * 0.34), top = [];
       for (let x = start; x < end - size * 0.07; x += size * between(0.1, 0.24)) top.push({ x, y: ground(x), h: high * (top.length ? between(0.55, 1) : between(0.3, 0.5)), slip: between(-0.07, 0.07) * size });
       top.push({ x: end, y: ground(end), h: high * between(0.25, 0.45), slip: 0 });
       // Sumalaklar: har xil uzunlikda, notekis oraliqda; harflar orasida uzunroq
