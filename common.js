@@ -1,4 +1,4 @@
-import { API_URL } from './config.js?v=261223083339';
+import { API_URL } from './config.js?v=261223083458';
 
 export const $ = id => document.getElementById(id);
 
@@ -21,7 +21,7 @@ const token = {
 
 // parol faqat mas'ul so'rovlarida yuboriladi.
 export async function api(amal, body = {}, parol) {
-  if (DEMO) return (await import('./demo.js?v=261223083339')).demo(amal, body);
+  if (DEMO) return (await import('./demo.js?v=261223083458')).demo(amal, body);
   if (amal === 'men' && !token.get()) throw { status: 401 };
   let answer;
   try {

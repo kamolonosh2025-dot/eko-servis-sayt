@@ -1,5 +1,5 @@
 // Jonli rasm: moshina keladi, xodim qavatga chiqib xaltani oladi, moshinaga soladi, moshina ketadi. Keyin yana qaytadan.
-import { $ } from './common.js?v=261223083339';
+import { $ } from './common.js?v=261223083458';
 
 const canvas = $('sahna');
 const ctx = canvas.getContext('2d');
@@ -437,6 +437,7 @@ async function load(name, w, h, scale, decorate) {
 }
 
 let visible = false, last = 0, started = false;
+let wanted = 0; // rasm yuklanguncha bosilgan qavat
 function frame(now) {
   if (!visible) { last = 0; return; }
   requestAnimationFrame(frame);
@@ -483,13 +484,18 @@ async function start() {
     render(0);
     return;
   }
-  if (!run) loop();
+  if (!run) loop(wanted);
   requestAnimationFrame(frame);
 }
 
 $('qavatlar').addEventListener('click', event => {
   const floor = Number(event.target.dataset?.qavat);
-  if (!floor || !art) return;
+  if (!floor) return;
+  if (!art) {
+    wanted = floor;
+    for (const b of document.querySelectorAll('#qavatlar button')) b.setAttribute('aria-pressed', String(b === event.target));
+    return;
+  }
   if (calm) { man.y = floorY(floor); bag.y = man.y; lit = floor; render(0); return; }
   loop(floor);
 });
