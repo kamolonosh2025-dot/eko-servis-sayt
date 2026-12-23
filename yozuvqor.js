@@ -1,4 +1,4 @@
-// Sarlavha harflarining ustiga yupqa qor qo'nadi: kam miqdorda, joy-joyida uzilib, harfni yopmasdan.
+// Sarlavha harflarining usti muzlaydi: yupqa yaltiroq muz va undan osilgan kichik sumalaklar, harf o'qilib turadi.
 // Mayda matn, tugma, telefon raqami, narx va kataklar toza qoladi: ular tiniq o'qilishi kerak.
 const SKIP = '.raqam, .past, #aloqa, [data-narx], .e, #sahna-gap, datalist, script, [aria-hidden=true]';
 const PAD = 12, SMALLEST = 22, STEP = 400; // chetidagi joy; qor har STEP ms da sal qalinlashadi
@@ -64,7 +64,7 @@ if (document.documentElement.classList.contains('qish')) {
         // Harf tepasi uzluksiz bo'laklarga ajratiladi: har bo'lak alohida qor uyumi.
         let part = [];
         const close = () => {
-          if (part.length > 3) caps.push({ points: part.map(([x, y], at) => {
+          if (part.length > 3) caps.push({ ...icicles(part, size), points: part.map(([x, y], at) => {
             const place = x * 0.32 + index * 7 + i * 3;
             const wave = 0.62 + 0.3 * Math.sin(place) + 0.22 * Math.sin(place * 2.3 + 1);
             const edge = Math.min(1, (Math.min(at, part.length - 1 - at) + 0.3) / 3.5); // chetiga borib yupqalashadi
@@ -90,30 +90,61 @@ if (document.documentElement.classList.contains('qish')) {
     return item;
   }
 
-  function draw({ canvas, caps, growth }) {
+  function draw({ canvas, caps, growth, size }) {
     const g = canvas.getContext('2d');
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, canvas.width, canvas.height);
     g.setTransform(ratio, 0, 0, ratio, PAD * ratio, PAD * ratio);
-    // Avval pastki ko'kish soya, keyin oq qor.
-    for (const [color, shift, extra] of [['#86aec7', 0.55, 0.35], ['#fff', 0, 0]]) {
+    g.lineJoin = 'round';
+    const line = Math.min(1, size / 45);
+    // Muzning tashqi cheti to'qroq, ichi och: qalin shishadek ko'rinadi.
+    for (const [color, part] of [['rgb(66 146 190 / .95)', 1], ['#c9edfb', 0.62]]) {
       g.fillStyle = color;
       g.beginPath();
-      for (const { points, late } of caps) {
+      for (const { points, drops, band, late } of caps) {
         const k = Math.max(0, Math.min(1, (growth - late) / 0.5));
         if (!k) continue;
-        const [first] = points, last = points.at(-1);
-        g.moveTo(first[0] - extra, first[1] + 0.5 + shift);
-        for (let i = 0; i < points.length - 1; i++) {
-          const [x, y, h] = points[i], [nx, ny, nh] = points[i + 1];
-          g.quadraticCurveTo(x, y - h * k - extra, (x + nx) / 2, (y - h * k + ny - nh * k) / 2 - extra);
+        const inset = (1 - part) * line * 1.4;
+        points.forEach(([x, y, h], i) => g[i ? 'lineTo' : 'moveTo'](x, y - h * k + inset));
+        for (let i = points.length - 1; i > 0; i--) for (const half of [0, 0.5]) {
+          const x = points[i][0] + (points[i - 1][0] - points[i][0]) * half, y = points[i][1] + (points[i - 1][1] - points[i][1]) * half;
+          let deep = band;
+          for (const drop of drops) {
+            const near = 1 - Math.abs(x - drop.x) / (drop.wide * (0.4 + 0.6 * part));
+            if (near > 0) deep = Math.max(deep, band + drop.long * near ** 1.3);
+          }
+          g.lineTo(x, y + deep * k * (0.35 + 0.65 * part));
         }
-        g.lineTo(last[0] + extra, last[1] + 0.5 + shift);
-        for (let i = points.length - 1; i >= 0; i--) g.lineTo(points[i][0], points[i][1] + 0.35 + shift + points[i][2] * k * 0.22);
         g.closePath();
       }
       g.fill();
     }
+    // Yorug'lik muzning ustida va sumalaklarda yaltiraydi.
+    g.strokeStyle = '#fff';
+    g.lineCap = 'round';
+    g.lineWidth = line;
+    g.beginPath();
+    for (const { points, drops, band, late } of caps) {
+      const k = Math.max(0, Math.min(1, (growth - late) / 0.5));
+      if (k < 0.3) continue;
+      points.slice(1, -1).forEach(([x, y, h], i) => g[i ? 'lineTo' : 'moveTo'](x, y - h * k + line * 0.9));
+      if (size > 28) for (const { x, long } of drops) {
+        if (long < size * 0.12) continue;
+        const { 1: y } = points.reduce((a, b) => Math.abs(b[0] - x) < Math.abs(a[0] - x) ? b : a);
+        g.moveTo(x - line * 0.4, y + band * k);
+        g.lineTo(x - line * 0.2, y + (band + long * 0.5) * k);
+      }
+    }
+    g.stroke();
+  }
+
+  // Sumalaklar har xil uzunlikda, bir-biridan notekis masofada osiladi.
+  function icicles(part, size) {
+    const drops = [], start = part[0][0], end = part.at(-1)[0];
+    for (let x = start + size * (0.05 + Math.random() * 0.09); x < end - size * 0.04; x += size * (0.09 + Math.random() * 0.13)) {
+      drops.push({ x, wide: size * (0.028 + Math.random() * 0.018), long: size * (0.07 + Math.random() ** 1.6 * 0.2) });
+    }
+    return { drops, band: size * 0.04 };
   }
 
   // Yozuv joyidan surilsa, qor ham birga suriladi.

@@ -1,4 +1,4 @@
-// Laylak qor: bir-biriga yopishgan mayda kristallardan iborat momiq parchalar mayin shabadada sal qiyalab, sekin tushadi.
+// Yomg'ir aralash laylak qor: bir-biriga yopishgan mayda kristallardan iborat momiq parchalar mayin shabadada sal qiyalab, sekin tushadi.
 // Yozuv, maydon va tugmalarning ortidan o'tadi, bosishga xalaqit bermaydi.
 const canvas = document.getElementById('qor');
 const FRAME = 1000 / 30;
@@ -68,6 +68,29 @@ if (document.documentElement.classList.contains('qish') && !matchMedia('(prefers
   const sprites = LAYERS.map(layer => clumps.map(c => resized(c, layer.detail)));
   let W = 0, H = 0, ratio = Math.min(devicePixelRatio || 1, 2), flakes = [], last = 0, frames = 0, spent = 0, clock = rand(0, 100);
 
+  // Qorga aralash mayda yomg'ir: yarim shaffof, sal qiya chiziqlar.
+  const rain = Array.from({ length: Math.min(110, Math.max(45, Math.round(innerWidth / 12))) }, () => ({ x: Math.random(), y: Math.random(), near: Math.random() }));
+  function drawRain(wind, dt) {
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    ctx.lineCap = 'round';
+    for (const [from, to, width, color] of [[0, 0.6, 1, 'rgb(84 134 168 / .3)'], [0.6, 1, 1.5, 'rgb(74 126 162 / .42)']]) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.beginPath();
+      for (const drop of rain) {
+        if (drop.near < from || drop.near >= to) continue;
+        const vy = 430 + 330 * drop.near, vx = 38 + wind * 2.4;
+        drop.x += vx * dt / W;
+        drop.y += vy * dt / H;
+        if (drop.y > 1.03) { drop.y = -0.03; drop.x = Math.random() * 1.1 - 0.1; }
+        const x = drop.x * W, y = drop.y * H, long = 0.018 + 0.012 * drop.near;
+        ctx.moveTo(x, y);
+        ctx.lineTo(x - vx * long, y - vy * long);
+      }
+      ctx.stroke();
+    }
+  }
+
   // Barmoq yoki sichqoncha yaqinidan o'tsa, qor shamoldek chetga uchadi.
   const hand = { x: -999, y: -999, vx: 0, vy: 0 };
   addEventListener('pointermove', event => {
@@ -95,7 +118,7 @@ if (document.documentElement.classList.contains('qish') && !matchMedia('(prefers
     H = canvas.offsetHeight;
     canvas.width = Math.round(W * ratio);
     canvas.height = Math.round(H * ratio);
-    const total = Math.min(230, Math.max(85, Math.round(W * H / 3700)));
+    const total = Math.min(360, Math.max(140, Math.round(W * H / 2350)));
     flakes = LAYERS.flatMap((layer, z) => Array.from({ length: Math.round(total * layer.share) }, () => flake(z, rand(0, H))));
   }
   function frame(now) {
@@ -119,6 +142,7 @@ if (document.documentElement.classList.contains('qish') && !matchMedia('(prefers
     const wind = 15 + 6 * Math.sin(clock * 0.19) + 4 * Math.sin(clock * 0.47 + 2) + 2 * Math.sin(clock * 1.1);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
+    drawRain(wind, dt);
     hand.vx *= 0.8;
     hand.vy *= 0.8;
     for (const f of flakes) {
