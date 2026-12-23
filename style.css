@@ -91,7 +91,7 @@ form button,.hero .btn,.bot .btn,.bot button,.t button{width:100%;justify-conten
 .qish :is(header,footer)>*,.qish .hero>div:not(.katta),.qish main>section>div:not(.hero){position:relative;z-index:6}
 .qish{--qor:light-dark(#f4f9fc,#1a3027)}
 .qish .hero{padding-bottom:130px}
-.qish .hero::before{content:"";position:absolute;inset:auto 0 0;height:170px;background:url(manzara.svg?v=261223080327) 50% 100%/1200px 170px repeat-x}
+.qish .hero::before{content:"";position:absolute;inset:auto 0 0;height:170px;background:url(manzara.svg?v=261223080611) 50% 100%/1200px 170px repeat-x}
 .qish .hero::after{content:"";position:absolute;inset:auto 0 -1px;height:44px;background:var(--qor);clip-path:polygon(0 50%,8% 28%,18% 14%,28% 20%,40% 46%,52% 62%,64% 50%,76% 24%,86% 14%,94% 26%,100% 44%,100% 100%,0 100%)}
 .qish #v-bosh{background:linear-gradient(var(--qor),var(--qor))}
 .keyingi{font-weight:700;font-size:18px;margin:14px 0 0}
@@ -106,12 +106,12 @@ ol.qadam b{display:block;font-size:18px}
 /* Logotip tekis aylanadi, ortidagi barglar halqasi teskari tomonga. */
 .aylan{position:relative}
 .aylan img{position:relative;display:block;width:100%;height:auto;animation:aylan 12s linear infinite}
-.aylan::before{content:"";position:absolute;inset:-7%;background:url(halqa.svg?v=261223080327) center/100% no-repeat;animation:aylan 18s linear infinite reverse}
+.aylan::before{content:"";position:absolute;inset:-7%;background:url(halqa.svg?v=261223080611) center/100% no-repeat;animation:aylan 18s linear infinite reverse}
 body:has(#intro) :is(.aylan img,.aylan::before,.bulut i){animation:none}
 @keyframes aylan{to{transform:rotate(360deg)}}
 .bulut{display:none}
 .qish .bulut{display:block;position:relative;z-index:1;height:78px;margin-bottom:-78px;overflow:hidden;pointer-events:none}
-.bulut i{position:absolute;top:0;left:0;height:70px;width:calc(100% + 630px);background:url(bulut.svg?v=261223080327) 0 0/630px 77px repeat-x;animation:bulut 45s linear infinite}
+.bulut i{position:absolute;top:0;left:0;height:70px;width:calc(100% + 630px);background:url(bulut.svg?v=261223080611) 0 0/630px 77px repeat-x;animation:bulut 45s linear infinite}
 @keyframes bulut{to{transform:translateX(-630px)}}
 .qish main>section>.hero{padding-top:56px}
 .qish main>section:not(#v-bosh)>div{padding-top:84px}
@@ -126,18 +126,17 @@ button:active,.btn:active{transform:scale(.97)}
 .hero>*{position:relative}
 #v-bosh ol.qadam{gap:16px;margin-top:20px}
 #v-bosh ol.qadam li{background:light-dark(#fff,#22392f);border:1px solid var(--line);border-radius:16px;padding:20px}
-main>section>div.ishonch{max-width:none;background:var(--deep);color:#fff;scroll-margin-top:0}
-.ishonch p{color:#dcefd9}
-.raqamlar{display:grid;grid-template-columns:repeat(2,minmax(0,420px));gap:16px;margin-top:20px}
-.raqam{display:grid;gap:4px;padding:20px;border-radius:16px;background:#fff;color:#12291f;text-decoration:none;transition:transform .15s}
-.raqam span{font-weight:500;color:#4b6256}
-.raqam b{font:600 clamp(19px,2.4vw,25px) Unbounded,sans-serif;white-space:nowrap}
-.raqam i{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;margin-top:12px;border-radius:8px;background:#a6dc2a;font-style:normal;font-weight:700}
+main>section>div.ishonch{max-width:none;background:var(--deep);color:#fff;padding-block:16px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 24px}
+.ishonch h2{font-size:17px;margin:0}
+.raqamlar{display:flex;flex-wrap:wrap;gap:10px}
+.raqam{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:22px;background:#fff;color:#12291f;font-size:15px;text-decoration:none;white-space:nowrap;transition:transform .15s}
+.raqam svg{width:18px;height:18px;color:#0a4a27}
+.raqam b{font-weight:700;font-variant-numeric:tabular-nums}
 .qongiroq{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border-radius:22px;background:#a6dc2a;color:#12291f;font-weight:700;font-size:15px;text-decoration:none}
 .past a{margin-right:16px;font-weight:500}
 @media(hover:hover){.raqam:hover,.btn:hover,button:hover{transform:translateY(-2px)}}
 @media(max-width:640px){
-.raqamlar{grid-template-columns:minmax(0,1fr)}
+.raqamlar{width:100%;gap:8px}.raqam{width:100%}.raqam b{margin-left:auto}
 header nav{order:3;width:calc(100% + 20px)}
 .qongiroq{padding:0;width:44px;justify-content:center}.qongiroq span{display:none}
 .past a{display:flex;margin:0}
