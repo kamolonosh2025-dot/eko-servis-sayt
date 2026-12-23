@@ -1,4 +1,4 @@
-import { $, DEMO, api, bindForm, el, formatPhone } from './common.js';
+import { $, DEMO, api, bindForm, el, formatPhone } from './common.js?v=2612230750';
 
 const VIEWS = ['bosh', 'royxat', 'tanishuv'];
 const SECTIONS = [
@@ -104,7 +104,7 @@ function draw() {
     // Google kalendar: har 2 kunda takrorlanadigan eslatma.
     const day = days()[0].replaceAll('-', '');
     const after = new Date(Date.parse(days()[0]) + DAY).toISOString().slice(0, 10).replaceAll('-', '');
-    $('eslatma').href = 'https://calendar.google.com/calendar/render?' + new URLSearchParams({ action: 'TEMPLATE', text: 'Eko-Servis: chiqindi olib ketiladi', dates: day + '/' + after, recur: 'RRULE:FREQ=DAILY;INTERVAL=2' });
+    if ($('eslatma')) $('eslatma').href = 'https://calendar.google.com/calendar/render?' + new URLSearchParams({ action: 'TEMPLATE', text: 'Eko-Servis: chiqindi olib ketiladi', dates: day + '/' + after, recur: 'RRULE:FREQ=DAILY;INTERVAL=2' });
     $('joy').textContent = 'Manzil: ' + me.hudud + ', ' + me.manzil;
     $('tp').textContent = visible.length + " bo'limdan " + read + " tasi o'qildi.";
     $('tb').style.width = (read / visible.length) * 100 + '%';

@@ -31,7 +31,11 @@ void main() {
   shown = .35 + .65 * e;
 }`;
 const FRAGMENT = `
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
 precision mediump float;
+#endif
 uniform sampler2D logo;
 uniform float piece, turn;
 varying vec2 uv;
