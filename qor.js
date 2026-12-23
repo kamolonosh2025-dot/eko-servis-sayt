@@ -4,11 +4,12 @@ const canvas = document.getElementById('qor');
 const FRAME = 1000 / 30;
 const rand = (a, b) => a + Math.random() * (b - a);
 
-// Uzoqdagi qor mayda, xira va sekin; yaqindagisi yirik, tez va sal fokusdan tashqarida.
+// Uzoqdagi qor mayda, xira va sekin; yaqindagisi yirik va tezroq. Ko'pchiligi mayda, yirigi kam: hayotda ham shunday.
 const LAYERS = [
-  { share: 0.55, size: [8, 15], speed: [17, 25], alpha: 0.75, sway: 5, detail: 40 },
-  { share: 0.33, size: [23, 40], speed: [30, 42], alpha: 0.95, sway: 13, detail: 80 },
-  { share: 0.12, size: [54, 84], speed: [50, 66], alpha: 0.88, sway: 24, detail: 160 },
+  { share: 0.44, size: [6, 10], speed: [15, 22], alpha: 0.8, sway: 4, detail: 24 },
+  { share: 0.33, size: [13, 22], speed: [24, 33], alpha: 0.95, sway: 9, detail: 52 },
+  { share: 0.18, size: [27, 42], speed: [35, 47], alpha: 1, sway: 15, detail: 96 },
+  { share: 0.05, size: [50, 68], speed: [54, 68], alpha: 0.8, sway: 22, detail: 148 },
 ];
 
 function sheet(size) {
@@ -17,53 +18,40 @@ function sheet(size) {
   return [c, c.getContext('2d')];
 }
 
-// Bitta mayda kristall: olti shoxli, shoxlarida tarmoqchalari bor.
-function crystal(g, x, y, r) {
-  g.save();
-  g.translate(x, y);
-  g.rotate(rand(0, 6.3));
-  g.scale(1, rand(0.45, 1)); // har biri turli burchakdan ko'rinadi
-  g.beginPath();
-  for (let arm = 0; arm < 6; arm++) {
-    g.rotate(Math.PI / 3);
-    g.moveTo(0, 0);
-    g.lineTo(r, 0);
-    for (const at of [0.4, 0.68]) for (const side of [-1, 1]) {
-      g.moveTo(r * at, 0);
-      g.lineTo(r * (at + 0.24), side * r * 0.27);
-    }
-  }
-  g.stroke();
-  g.restore();
-}
-
-// Parcha: kristallar tasodifiy shoxlanib yopishadi, shakli hech qachon dumaloq chiqmaydi.
+// Parcha: momiq bo'lakchalar tasodifiy yopishadi, chetidan mayda kristallar chiqib turadi. Ikkitasi bir xil emas.
 function clump() {
   const [c, g] = sheet(160);
-  const points = [[80, 80]];
-  while (points.length < 17) {
-    const [x, y] = points[Math.floor(Math.random() ** 0.8 * points.length)];
-    const a = rand(0, 6.3), far = rand(12, 21);
-    const next = [x + Math.cos(a) * far, y + Math.sin(a) * far];
-    if (Math.hypot(next[0] - 80, next[1] - 80) < 50) points.push(next);
+  const puffs = [[80, 80, 26]], long = rand(0.62, 1), lean = rand(0, 3.1);
+  while (puffs.length < 15) {
+    const [x, y] = puffs[Math.floor(Math.random() * puffs.length)];
+    const a = rand(0, 6.3), far = rand(11, 22);
+    const dx = x + Math.cos(a) * far - 80, dy = y + Math.sin(a) * far - 80;
+    const along = dx * Math.cos(lean) + dy * Math.sin(lean), across = dy * Math.cos(lean) - dx * Math.sin(lean);
+    if (Math.hypot(along, across / long) < 46) puffs.push([80 + dx, 80 + dy, rand(10, 21)]);
   }
-  const glow = (x, y, r, color, alpha) => {
-    const soft = g.createRadialGradient(x, y, 0, x, y, r);
-    soft.addColorStop(0, `rgb(${color} / ${alpha})`);
-    soft.addColorStop(1, `rgb(${color} / 0)`);
-    g.fillStyle = soft;
+  const soft = (x, y, r, color, alpha, core) => {
+    const fill = g.createRadialGradient(x, y, 0, x, y, r);
+    fill.addColorStop(0, `rgb(${color} / ${alpha})`);
+    fill.addColorStop(core, `rgb(${color} / ${alpha * 0.8})`);
+    fill.addColorStop(1, `rgb(${color} / 0)`);
+    g.fillStyle = fill;
     g.fillRect(x - r, y - r, 2 * r, 2 * r);
   };
-  for (const [x, y] of points) glow(x + 3, y + 5, 24, '84 142 186', 0.15); // soya tomoni: oq fonda ham ko'rinadi
-  for (const [x, y] of points) glow(x, y, 17, '255 255 255', 0.5);
-  // Avval ko'kish chizig'i, ustidan oq kristall: oq fonda ham shakli bilinadi.
-  const shape = points.map(([x, y]) => [x, y, rand(13, 25)]);
-  g.strokeStyle = 'rgb(124 172 204 / .38)';
-  g.lineWidth = 2;
+  // Pastki soya tomoni havorang, usti oppoq: oq fonda ham hajmi bilinadi.
+  for (const [x, y, r] of puffs) soft(x + 3, y + 7, r * 1.35, '78 138 184', 0.4, 0.4);
   g.lineCap = 'round';
-  for (const [x, y, r] of shape) crystal(g, x + 1.5, y + 2, r);
-  g.strokeStyle = 'rgb(255 255 255 / .9)';
-  for (const [x, y, r] of shape) crystal(g, x, y, r);
+  for (const [color, width, move] of [['100 154 194 / .6', 2.6, 1.6], ['255 255 255 / .95', 1.8, 0]]) {
+    g.strokeStyle = `rgb(${color})`;
+    g.lineWidth = width;
+    g.beginPath();
+    for (const [x, y, r] of puffs) for (let i = 0; i < 6; i++) {
+      const a = i * Math.PI / 3 + x, tip = r * 0.98;
+      g.moveTo(x + move, y + move);
+      g.lineTo(x + move + Math.cos(a) * tip, y + move + Math.sin(a) * tip);
+    }
+    g.stroke();
+  }
+  for (const [x, y, r] of puffs) soft(x, y, r, '255 255 255', 0.95, 0.5);
   return c;
 }
 
@@ -76,7 +64,7 @@ function resized(image, size) {
 
 if (document.documentElement.classList.contains('qish') && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
   const ctx = canvas.getContext('2d');
-  const clumps = Array.from({ length: 9 }, clump);
+  const clumps = Array.from({ length: 12 }, clump);
   const sprites = LAYERS.map(layer => clumps.map(c => resized(c, layer.detail)));
   let W = 0, H = 0, ratio = Math.min(devicePixelRatio || 1, 2), flakes = [], last = 0, frames = 0, spent = 0, clock = rand(0, 100);
 
@@ -94,7 +82,7 @@ if (document.documentElement.classList.contains('qish') && !matchMedia('(prefers
   function flake(z, y) {
     const layer = LAYERS[z], near = Math.random();
     return {
-      layer, x: rand(-40, W + 40), y, sprite: sprites[z][Math.floor(Math.random() * 9)],
+      layer, x: rand(-40, W + 40), y, sprite: sprites[z][Math.floor(Math.random() * clumps.length)],
       size: layer.size[0] + (layer.size[1] - layer.size[0]) * near ** 1.5,
       speed: rand(...layer.speed), phase: rand(0, 6.3), pace: rand(0.5, 1.1),
       vx: 0, vy: 0, angle: rand(0, 6.3), turn: rand(-0.5, 0.5), tumble: rand(0.4, 1.1),
@@ -107,7 +95,7 @@ if (document.documentElement.classList.contains('qish') && !matchMedia('(prefers
     H = canvas.offsetHeight;
     canvas.width = Math.round(W * ratio);
     canvas.height = Math.round(H * ratio);
-    const total = Math.min(170, Math.max(60, Math.round(W * H / 4600)));
+    const total = Math.min(230, Math.max(85, Math.round(W * H / 3700)));
     flakes = LAYERS.flatMap((layer, z) => Array.from({ length: Math.round(total * layer.share) }, () => flake(z, rand(0, H))));
   }
   function frame(now) {

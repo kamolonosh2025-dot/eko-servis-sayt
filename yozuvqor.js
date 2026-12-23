@@ -1,4 +1,4 @@
-// Qor sarlavha harflarining ustiga qo'nib, sekin-asta qalinlashadi va o'sha yerda qoladi.
+// Sarlavha harflarining ustiga yupqa qor qo'nadi: kam miqdorda, joy-joyida uzilib, harfni yopmasdan.
 // Mayda matn, tugma, telefon raqami, narx va kataklar toza qoladi: ular tiniq o'qilishi kerak.
 const SKIP = '.raqam, .past, #aloqa, [data-narx], .e, #sahna-gap, datalist, script, [aria-hidden=true]';
 const PAD = 12, SMALLEST = 22, STEP = 400; // chetidagi joy; qor har STEP ms da sal qalinlashadi
@@ -32,7 +32,7 @@ if (document.documentElement.classList.contains('qish')) {
       return -1;
     };
     const points = [];
-    for (let x = 0; x < w * k; x += Math.max(2, Math.round(size / 16))) {
+    for (let x = 0; x < w * k; x += 2) {
       const y = top(x);
       if (y < 0) continue;
       // Tik qiyalikda qor turmaydi.
@@ -50,7 +50,7 @@ if (document.documentElement.classList.contains('qish')) {
     range.selectNodeContents(node);
     const box = range.getBoundingClientRect();
     if (!box.width) return;
-    const text = node.data, puffs = [], thick = Math.min(3.4, 0.45 + size / 17);
+    const text = node.data, caps = [], thick = Math.min(2.6, 0.5 + size / 30);
     for (const { 0: word, index } of text.matchAll(/\S+/g)) {
       range.setStart(node, index);
       range.setEnd(node, index + word.length);
@@ -61,9 +61,23 @@ if (document.documentElement.classList.contains('qish')) {
       const base = r.top - box.top + r.height / 2 + (m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2;
       const widths = [...word].map((_, i) => pen.measureText(word.slice(0, i)).width), fit = r.width / m.width;
       [...word].forEach((letter, i) => {
+        // Harf tepasi uzluksiz bo'laklarga ajratiladi: har bo'lak alohida qor uyumi.
+        let part = [];
+        const close = () => {
+          if (part.length > 3) caps.push({ points: part.map(([x, y], at) => {
+            const place = x * 0.32 + index * 7 + i * 3;
+            const wave = 0.62 + 0.3 * Math.sin(place) + 0.22 * Math.sin(place * 2.3 + 1);
+            const edge = Math.min(1, (Math.min(at, part.length - 1 - at) + 0.3) / 3.5); // chetiga borib yupqalashadi
+            return [x, y, Math.max(0, wave) * edge * thick];
+          }), late: Math.random() * 0.5 });
+          part = [];
+        };
         for (const [x, y, steep] of shape(font, size, letter)) {
-          puffs.push([r.left - box.left + widths[i] * fit + x, base + y, thick * (steep ? 0.45 : 0.95 + 0.2 * Math.sin(puffs.length * 0.37) + 0.1 * Math.sin(puffs.length * 1.3)), 0.28 + 0.27 * Math.sin(puffs.length * 0.21 + index)]);
+          const before = part.at(-1), at = [r.left - box.left + widths[i] * fit + x, base + y];
+          if (steep || (before && (at[0] - before[0] > 1.6 || Math.abs(at[1] - before[1]) > 1.6))) close();
+          if (!steep) part.push(at);
         }
+        close();
       });
     }
     const canvas = document.createElement('canvas');
@@ -71,25 +85,32 @@ if (document.documentElement.classList.contains('qish')) {
     canvas.height = Math.ceil((box.height + PAD * 2) * ratio);
     canvas.style.width = canvas.width / ratio + 'px';
     canvas.style.height = canvas.height / ratio + 'px';
-    const item = { node, canvas, puffs, size, growth: calm ? 1 : grown.get(text) ?? 0 };
+    const item = { node, canvas, caps, size, growth: calm ? 1 : grown.get(text) ?? 0 };
     draw(item);
     return item;
   }
 
-  function draw({ canvas, puffs, growth, size }) {
-    const g = canvas.getContext('2d'), lift = size > 28 ? 0.4 : 0.8; // mayda harfda qor harfni yopmaydi
+  function draw({ canvas, caps, growth }) {
+    const g = canvas.getContext('2d');
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, canvas.width, canvas.height);
-    g.setTransform(ratio, 0, 0, ratio, PAD * ratio, (PAD - (size < 21 ? 0.7 : 0)) * ratio);
-    const edge = Math.min(1, size / 40);
-    for (const [color, shift, extra] of [['#93b4c9', edge, 0.2], ['#fff', 0, 0]]) {
+    g.setTransform(ratio, 0, 0, ratio, PAD * ratio, PAD * ratio);
+    // Avval pastki ko'kish soya, keyin oq qor.
+    for (const [color, shift, extra] of [['#86aec7', 0.55, 0.35], ['#fff', 0, 0]]) {
       g.fillStyle = color;
       g.beginPath();
-      for (const [x, y, r, late] of puffs) {
-        const k = Math.max(0, Math.min(1, (growth - late) / 0.45)) * r;
-        if (k <= 0.15) continue;
-        g.moveTo(x + k + extra, y - k * lift + shift);
-        g.arc(x, y - k * lift + shift, k + extra, 0, 6.3);
+      for (const { points, late } of caps) {
+        const k = Math.max(0, Math.min(1, (growth - late) / 0.5));
+        if (!k) continue;
+        const [first] = points, last = points.at(-1);
+        g.moveTo(first[0] - extra, first[1] + 0.5 + shift);
+        for (let i = 0; i < points.length - 1; i++) {
+          const [x, y, h] = points[i], [nx, ny, nh] = points[i + 1];
+          g.quadraticCurveTo(x, y - h * k - extra, (x + nx) / 2, (y - h * k + ny - nh * k) / 2 - extra);
+        }
+        g.lineTo(last[0] + extra, last[1] + 0.5 + shift);
+        for (let i = points.length - 1; i >= 0; i--) g.lineTo(points[i][0], points[i][1] + 0.35 + shift + points[i][2] * k * 0.22);
+        g.closePath();
       }
       g.fill();
     }
@@ -112,8 +133,8 @@ if (document.documentElement.classList.contains('qish')) {
 
   // Katta sarlavha ustidagi qorda onda-sonda muz uchqunlari yaltiraydi.
   function sparks() {
-    glints = calm ? [] : items.filter(item => item.size > 28 && item.node.parentElement.closest('.hero')).map((item, i) => {
-      const [x, y] = item.puffs[Math.floor(item.puffs.length * (0.2 + 0.6 * Math.random()))], el = document.createElement('i');
+    glints = calm ? [] : items.filter(item => item.size > 28 && item.caps.length && item.node.parentElement.closest('.hero')).map((item, i) => {
+      const cap = item.caps[Math.floor(item.caps.length * (0.2 + 0.6 * Math.random()))].points, [x, y] = cap[cap.length >> 1], el = document.createElement('i');
       el.style.animationDelay = 4 + i * 1.9 + 's';
       return { el, item, x, y: y - 1 };
     });
