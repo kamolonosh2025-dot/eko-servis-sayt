@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Eko servis</title>
+<meta name="description" content="Uydagi maishiy chiqindini har 2 kunda olib ketish xizmati. Ro'yxatdan o'ting va olib ketish kunlarini ko'ring.">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<p class="demo" id="sinov" hidden>Sinov rejimi: ma'lumot faqat shu telefonda saqlanadi. Haqiqiy raqamingizni yozmang.</p>
+<header><a class="logo" href="#bosh">Eko servis</a><nav aria-label="Bo'limlar"><a href="#bosh">Bosh sahifa</a><a href="#tanishuv" id="nav-tan">Tanishuv</a><a href="#royxat" class="guest">Ro'yxatdan o'tish</a></nav></header>
+<main>
+<section id="v-bosh"><div class="hero">
+<svg viewBox="0 0 1200 600" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+<circle cx="960" cy="235" r="62" fill="#ffd23f"/>
+<path d="M0 420Q220 300 470 385T900 350T1200 390V600H0Z" fill="#8fcbb0"/>
+<path d="M0 470Q300 370 620 455T1200 420V600H0Z" fill="#4fa67c"/>
+<path d="M0 535Q330 450 700 520T1200 490V600H0Z" fill="#1f7a52"/>
+<g id="tr"><path d="M536 400h12v90h-12z" fill="#5a4630"/><path d="M542 295C590 330 596 390 542 440C488 390 494 330 542 295Z" fill="#0f5a3c"/><path d="M542 295C590 330 596 390 542 440Z" fill="#2b8c60"/></g>
+<use href="#tr" x="110" y="38"/><use href="#tr" x="500" y="0"/><use href="#tr" x="-170" y="20"/>
+<g transform="translate(610 432)"><path d="M0 10Q0 0 10 0H128V72H0Z" fill="#fff"/><path d="M0 48H128V72H0Z" fill="#dfe9e2"/><path d="M-14 14H0V72H-14Z" fill="#12291f"/><path d="M134 18H166Q174 18 177 26L186 48V72H134Z" fill="#ffd23f"/><path d="M144 26H164L172 46H144Z" fill="#12291f"/><path d="M-14 72H190V80H-14Z" fill="#12291f"/><path d="M64 14C84 24 84 42 64 54C44 42 44 24 64 14Z" fill="#2b8c60"/><g fill="#12291f"><circle cx="24" cy="82" r="15"/><circle cx="60" cy="82" r="15"/><circle cx="156" cy="82" r="15"/></g><g fill="#c9d8cc"><circle cx="24" cy="82" r="6"/><circle cx="60" cy="82" r="6"/><circle cx="156" cy="82" r="6"/></g></g>
+</svg>
+<div><h1>Eko servisga xush kelibsiz</h1><p>Uyingizdagi maishiy chiqindini har 2 kunda olib ketamiz. Manzilingiz bilan ro'yxatdan o'ting va olib ketish kunlarini ko'ring.</p><a class="btn" href="#royxat" id="cta">Ro'yxatdan o'tish</a></div></div></section>
+<section id="v-royxat" hidden><div><h2>Ro'yxatdan o'tish</h2>
+<form id="f-royxat" novalidate>
+<div><label for="ism">Ism va familiya</label><input id="ism" autocomplete="name" maxlength="100" aria-describedby="e-ism"><p class="e" id="e-ism"></p></div>
+<div><label for="tel">Telefon raqam</label><input id="tel" type="tel" autocomplete="tel" placeholder="+998 90 123 45 67" aria-describedby="e-tel"><p class="e" id="e-tel"></p></div>
+<div><label for="hudud">Tuman</label><input id="hudud" maxlength="100" aria-describedby="e-hudud"><p class="e" id="e-hudud"></p></div>
+<div><label for="manzil">Ko'cha, uy va xonadon</label><input id="manzil" autocomplete="street-address" maxlength="200" aria-describedby="e-manzil"><p class="e" id="e-manzil"></p></div>
+<div><button>Ro'yxatdan o'tish</button><p class="e" id="e-royxat" role="alert"></p></div></form></div></section>
+<section id="v-tanishuv" hidden><div><h2 id="th" tabindex="-1"></h2><div id="jad" hidden><h3>Chiqindi olib ketiladigan kunlar</h3><ol id="kun"></ol><p id="joy"></p></div><div id="jarayon" hidden><p id="tp" aria-live="polite"></p><div class="bar"><i id="tb"></i></div></div><div id="tl"></div><div class="bot"><a class="btn" id="t-royxat" href="#royxat">Ro'yxatdan o'tish</a></div></div></section>
+</main>
+<footer><p id="aloqa" hidden></p><p><a href="masul.html">Mas'ul uchun</a></p></footer>
+</body>
+</html>

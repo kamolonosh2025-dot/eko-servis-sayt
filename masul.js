@@ -1,0 +1,102 @@
+import { $, DEMO, api, bindForm, el, formatPhone } from './common.js';
+
+const SETTINGS = ['haqida', 'tartib', 'tayyorlash', 'tolov', 'telefon'];
+let customers = [];
+let parol = sessionStorage.getItem('eko-parol') ?? '';
+const call = (action, body) => api('masul/' + action, body, parol);
+
+function show(view) {
+  $('v-kirish').hidden = view !== 'kirish';
+  $('v-panel').hidden = view !== 'panel';
+}
+
+async function load() {
+  customers = await call('mijozlar');
+  $('e-panel').textContent = '';
+  drawList();
+}
+
+function onError(e) {
+  if (e.status === 401) { parol = ''; sessionStorage.removeItem('eko-parol'); customers = []; $('ml').replaceChildren(); show('kirish'); } else $('e-panel').textContent = e.xato;
+}
+
+function action(label, className, run) {
+  const button = el('button', className, label);
+  button.type = 'button';
+  button.onclick = async () => {
+    button.disabled = true;
+    try { await run(button); } catch (e) { onError(e); }
+    button.disabled = false;
+  };
+  return button;
+}
+
+function customerRow(c) {
+  const row = el('div', 'row');
+  const who = el('b', '', c.ism);
+  const phone = el('a', '', formatPhone(c.tel));
+  phone.href = 'tel:+' + c.tel;
+  const small = el('small');
+  small.append(phone);
+  who.append(small);
+  const where = el('span', '', c.manzil);
+  where.append(el('small', '', c.hudud));
+
+  const actions = el('div', 'act');
+  const move = action(c.keyin ? "Bugunga o'tkazish" : "Ertaga o'tkazish", 'alt', async () => { await call('kun', { id: c.id }); await load(); });
+  const remove = action("O'chirish", 'alt bad', async button => {
+    // Tasodifiy bosishdan saqlash uchun o'chirish ikki bosishda bajariladi.
+    if (!button.dataset.sure) {
+      button.dataset.sure = '1';
+      button.textContent = "Ha, butunlay o'chirilsin";
+      setTimeout(() => { delete button.dataset.sure; button.textContent = "O'chirish"; }, 5000);
+      return;
+    }
+    await call('ochirish', { id: c.id });
+    await load();
+  });
+  actions.append(move, remove);
+  row.append(who, where, el('span', '', c.keyin ? 'Ertaga' : 'Bugun'), actions);
+  return row;
+}
+
+function drawList() {
+  const q = $('q').value.trim().toLowerCase();
+  const digits = q.replace(/[\s+()-]/g, '');
+  const day = $('kf').value;
+  const found = customers.filter(c => (day === '' || c.keyin === Number(day))
+    && ([c.ism, c.hudud, c.manzil].join(' ').toLowerCase().includes(q) || (/^\d+$/.test(digits) && c.tel.includes(digits))));
+  const today = customers.filter(c => c.keyin === 0).length;
+  $('mp').textContent = `Jami ${customers.length} ta manzil. Bugun ${today} tasidan, ertaga ${customers.length - today} tasidan chiqindi olib ketiladi.`;
+  $('ml').replaceChildren(...(found.length ? found.map(customerRow)
+    : [el('p', 'hint', customers.length ? 'Hech kim topilmadi.' : "Hali hech kim ro'yxatdan o'tmagan.")]));
+}
+
+async function open() {
+  await load();
+  const info = await api('sozlama');
+  for (const key of SETTINGS) $(key).value = key === 'telefon' ? formatPhone(info[key]) : info[key];
+  show('panel');
+}
+
+const signIn = bindForm('kirish', { parol: 'parol' }, async values => {
+  parol = values.parol;
+  await open();
+  sessionStorage.setItem('eko-parol', parol);
+  signIn.reset();
+});
+const settings = bindForm('sozlama', Object.fromEntries(SETTINGS.map(k => [k, k])), async values => {
+  try {
+    await call('sozlama', values);
+    $('saqlandi').textContent = 'Saqlandi.';
+  } catch (e) {
+    if (e.status === 401) onError(e);
+    throw e;
+  }
+});
+settings.addEventListener('input', () => { $('saqlandi').textContent = ''; });
+$('q').oninput = $('kf').onchange = drawList;
+$('chiqish').onclick = () => onError({ status: 401 });
+
+if (parol || DEMO) open().catch(e => { onError(e); show('kirish'); $('e-kirish').textContent = e.status === 401 ? '' : e.xato; });
+else show('kirish');

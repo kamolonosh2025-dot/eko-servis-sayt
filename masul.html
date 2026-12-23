@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Eko servis, mas'ul sahifasi</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="masul.js"></script>
+</head>
+<body>
+<p class="demo" id="sinov" hidden>Sinov rejimi: ma'lumot faqat shu telefonda saqlanadi. Haqiqiy raqamingizni yozmang.</p>
+<header><a class="logo" href="index.html">Eko servis</a></header>
+<main>
+<section id="v-kirish" hidden><div><h2>Mas'ul uchun kirish</h2><form id="f-kirish" novalidate>
+<div><label for="parol">Parol</label><input id="parol" type="password" autocomplete="current-password" aria-describedby="e-parol"><p class="e" id="e-parol"></p></div>
+<div><button>Kirish</button><p class="e" id="e-kirish" role="alert"></p></div></form></div></section>
+<section id="v-panel" hidden><div><div class="top"><h2>Ro'yxatdan o'tganlar</h2><button class="alt" id="chiqish" type="button">Chiqish</button></div><p id="mp" aria-live="polite"></p>
+<details class="set"><summary>Saytdagi ma'lumotlarni yozish</summary><p>Bu yerga yozilgan matn saytning Tanishuv sahifasida ko'rinadi. Bo'sh qolgan joy saytda ko'rsatilmaydi.</p>
+<form id="f-sozlama" novalidate>
+<div><label for="haqida">Eko servis haqida</label><textarea id="haqida" maxlength="2000" aria-describedby="e-haqida"></textarea><p class="e" id="e-haqida"></p></div>
+<div><label for="tartib">Mashina kelish vaqti va tartibi</label><textarea id="tartib" maxlength="2000" aria-describedby="e-tartib"></textarea><p class="e" id="e-tartib"></p></div>
+<div><label for="tayyorlash">Chiqindini qayerga qo'yish, nimalar olinmaydi</label><textarea id="tayyorlash" maxlength="2000" aria-describedby="e-tayyorlash"></textarea><p class="e" id="e-tayyorlash"></p></div>
+<div><label for="tolov">Narx va to'lov usuli</label><textarea id="tolov" maxlength="2000" aria-describedby="e-tolov"></textarea><p class="e" id="e-tolov"></p></div>
+<div><label for="telefon">Aloqa telefoni</label><input id="telefon" type="tel" placeholder="+998 90 123 45 67" aria-describedby="e-telefon"><p class="e" id="e-telefon"></p></div>
+<div><button>Saqlash</button><p id="saqlandi" role="status"></p><p class="e" id="e-sozlama" role="alert"></p></div></form></details>
+<div class="kf"><label for="kf">Olib ketish kuni</label><select id="kf"><option value="">Hammasi</option><option value="0">Bugun</option><option value="1">Ertaga</option></select></div>
+<label for="q">Ism, telefon yoki manzil bo'yicha qidirish</label><input id="q" type="search" enterkeyhint="search"><p class="e" id="e-panel" role="alert"></p><div id="ml"></div></div></section>
+</main>
+</body>
+</html>

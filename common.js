@@ -1,0 +1,72 @@
+import { API_URL } from './config.js';
+import { demo } from './demo.js';
+
+export const $ = id => document.getElementById(id);
+
+export function el(tag, className, text) {
+  const e = document.createElement(tag);
+  if (className) e.className = className;
+  if (text != null) e.textContent = text;
+  return e;
+}
+
+export const formatPhone = tel => tel.replace(/\D/g, '').replace(/^(\d{3})(\d\d)(\d{3})(\d\d)(\d\d)$/, '+$1 $2 $3 $4 $5');
+
+export const DEMO = !API_URL;
+const TOKEN = 'eko-kalit';
+let memory = null;
+const token = {
+  get() { try { return localStorage.getItem(TOKEN) ?? memory; } catch { return memory; } },
+  set(value) { memory = value; try { localStorage.setItem(TOKEN, value); } catch { /* yopiq oynada faqat shu safar ishlaydi */ } },
+};
+
+// parol faqat mas'ul so'rovlarida yuboriladi.
+export async function api(amal, body = {}, parol) {
+  if (DEMO) return demo(amal, body);
+  if (amal === 'men' && !token.get()) throw { status: 401 };
+  let answer;
+  try {
+    // Content-Type berilmaydi: Apps Script brauzerning oldindan yuboradigan OPTIONS so'roviga javob bermaydi.
+    const res = await fetch(API_URL, { method: 'POST', body: JSON.stringify({ amal, body, parol, kalit: token.get() }) });
+    answer = await res.json();
+  } catch {
+    throw { status: 0, xato: "Serverga ulanib bo'lmadi. Internetni tekshirib, qayta urinib ko'ring." };
+  }
+  if (answer.xato) throw answer;
+  if (answer.data.kalit) token.set(answer.data.kalit);
+  return answer.data;
+}
+
+export function setError(id, message) {
+  $('e-' + id).textContent = message;
+  $(id)?.setAttribute('aria-invalid', String(!!message));
+}
+
+// fields: serverdagi maydon nomi -> sahifadagi input id
+export function bindForm(name, fields, submit) {
+  const form = $('f-' + name);
+  const button = form.querySelector('button');
+  const label = button.textContent;
+  for (const id of Object.values(fields)) $(id).addEventListener('input', () => setError(id, ''));
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (button.disabled) return;
+    for (const id of Object.values(fields)) setError(id, '');
+    $('e-' + name).textContent = '';
+    button.disabled = true;
+    button.textContent = 'Kuting...';
+    try {
+      await submit(Object.fromEntries(Object.entries(fields).map(([key, id]) => [key, $(id).value])));
+    } catch (e) {
+      const id = fields[e.maydon];
+      if (id) { setError(id, e.xato); $(id).focus(); }
+      else $('e-' + name).textContent = e.xato ?? 'Xatolik yuz berdi.';
+    } finally {
+      button.disabled = false;
+      button.textContent = label;
+    }
+  });
+  return form;
+}
+
+if ($('sinov')) $('sinov').hidden = !DEMO;
