@@ -1,6 +1,6 @@
 // Jonli rasm: moshina keladi, xodim hamma qavatdan xaltalarni yig'ib tushadi, moshinaga soladi, moshina ketadi. Keyin yana qaytadan.
 // Butun uy doim ko'rinib turadi, rasm yaqinlashmaydi.
-import { $ } from './common.js?v=261223085911';
+import { $ } from './common.js?v=261223090541';
 
 const canvas = $('sahna');
 const ctx = canvas.getContext('2d');
@@ -266,7 +266,7 @@ function render(dt) {
   ctx.fillStyle = 'rgb(255 255 255 / .85)';
   ctx.beginPath();
   for (const f of snow) {
-    f.y += f.v * dt; f.p += dt;
+    f.y += f.v * 1.3 * dt; f.x = (f.x + f.v * 3.6 * dt) % WORLD_W; f.p += dt;
     if (f.y > WORLD_H) { f.y = -4; f.x = Math.random() * WORLD_W; }
     const x = f.x + Math.sin(f.p) * 6;
     ctx.moveTo(x + f.r, f.y); ctx.arc(x, f.y, f.r, 0, TAU);

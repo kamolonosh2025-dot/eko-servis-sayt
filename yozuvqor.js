@@ -1,72 +1,162 @@
-// Qor sarlavha harflarining ustiga qo'nib, sekin-asta qalinlashadi.
-const title = document.querySelector('.hero h1');
+// Qor hamma yozuv harflarining ustiga qo'nib, sekin-asta qalinlashadi va o'sha yerda qoladi.
+// Telefon raqamlari, narx va odam yozadigan kataklar toza qoladi.
+const SKIP = '.raqam, .past, #aloqa, [data-narx], .e, #sahna-gap, datalist, script, [aria-hidden=true]';
+const PAD = 12, STEP = 400; // chetidagi joy; qor har STEP ms da sal qalinlashadi
 
-if (document.documentElement.classList.contains('qish')) document.fonts.ready.then(() => {
-  const canvas = document.createElement('canvas');
-  canvas.setAttribute('aria-hidden', 'true');
-  title.append(canvas);
+if (document.documentElement.classList.contains('qish')) {
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const PAD = 14, ratio = Math.min(devicePixelRatio || 1, 2);
-  let puffs = [], width = 0, growth = calm ? 1 : 0;
+  const ratio = Math.min(devicePixelRatio || 1, 2);
+  const layer = document.createElement('div');
+  layer.className = 'yozuvqor';
+  layer.setAttribute('aria-hidden', 'true');
+  const probe = document.createElement('canvas');
+  const pen = probe.getContext('2d', { willReadFrequently: true });
+  const shapes = new Map(); // shrift va harf -> harfning tepa chizig'i
+  const grown = new Map(); // yozuv -> yig'ilgan qor, sahifa qayta chizilsa ham yo'qolmaydi
+  let items = [], timer = 0, round = 0;
 
-  // Har harfning tepa chetlari topiladi.
-  function measure() {
-    const box = title.getBoundingClientRect();
-    if (!box.width || Math.round(box.width) === width) return;
-    width = Math.round(box.width);
-    const w = width + PAD * 2, h = Math.round(box.height) + PAD * 2;
-    canvas.style.cssText = `left:${-PAD}px;top:${-PAD}px;width:${w}px;height:${h}px`;
-    canvas.width = w * ratio;
-    canvas.height = h * ratio;
-    const probe = document.createElement('canvas');
-    probe.width = w;
-    probe.height = h;
-    const g = probe.getContext('2d', { willReadFrequently: true });
-    const style = getComputedStyle(title);
-    g.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-    g.letterSpacing = style.letterSpacing === 'normal' ? '0px' : style.letterSpacing;
-    puffs = [];
-    for (const word of title.querySelectorAll('span')) {
-      const r = word.getBoundingClientRect(), m = g.measureText(word.textContent);
-      g.clearRect(0, 0, w, h);
-      const x0 = r.left - box.left + PAD, y0 = r.top - box.top + PAD;
-      g.fillText(word.textContent, x0, y0 + r.height / 2 + (m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2);
-      const data = g.getImageData(0, 0, w, h).data;
-      const filled = (x, y) => data[(y * w + x) * 4 + 3] > 120;
-      for (let x = Math.max(1, Math.floor(x0)); x < Math.min(w - 1, x0 + r.width); x += 2) {
-        for (let y = 1; y < h; y++) if (filled(x, y)) {
-          // Tik qiyalikda qor turmaydi.
-          const steep = !filled(x - 1, Math.min(h - 1, y + 3)) || !filled(x + 1, Math.min(h - 1, y + 3));
-          puffs.push([x + Math.random() - 0.5, y + 0.6, (steep ? 1 : 2.1 + Math.random() * 1.5) * parseFloat(style.fontSize) / 46, Math.random() * 0.5]);
-          break;
-        }
-      }
+  // Harfning har ustunida eng yuqori nuqta, asosiy chiziqdan necha piksel tepada.
+  function shape(font, size, letter) {
+    const key = font + letter;
+    if (shapes.has(key)) return shapes.get(key);
+    const w = Math.ceil(size * 1.6), h = Math.ceil(size * 1.5), base = Math.ceil(size * 1.15), k = 2;
+    probe.width = w * k;
+    probe.height = h * k;
+    pen.scale(k, k);
+    pen.font = font;
+    pen.fillText(letter, 2, base);
+    const { data } = pen.getImageData(0, 0, w * k, h * k);
+    const top = x => {
+      for (let y = 0; y < h * k; y++) if (data[(y * w * k + x) * 4 + 3] > 120) return y;
+      return -1;
+    };
+    const points = [];
+    for (let x = 0; x < w * k; x += Math.max(2, Math.round(size / 11))) {
+      const y = top(x);
+      if (y < 0) continue;
+      // Tik qiyalikda qor turmaydi.
+      const near = [top(Math.max(0, x - 2)), top(Math.min(w * k - 1, x + 2))];
+      points.push([x / k - 2, y / k - base, near.some(n => n < 0 || Math.abs(n - y) > 4)]);
     }
-    draw();
+    shapes.set(key, points);
+    return points;
   }
-  function draw() {
-    const g = canvas.getContext('2d');
-    g.setTransform(ratio, 0, 0, ratio, 0, 0);
+
+  function build(node) {
+    const el = node.parentElement, style = getComputedStyle(el), size = parseFloat(style.fontSize);
+    const font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`, range = document.createRange();
+    range.selectNodeContents(node);
+    const box = range.getBoundingClientRect();
+    if (!box.width) return;
+    const text = node.data, puffs = [], thick = Math.min(3.4, size < 21 ? 1.15 : 0.55 + size / 17);
+    for (const { 0: word, index } of text.matchAll(/\S+/g)) {
+      range.setStart(node, index);
+      range.setEnd(node, index + word.length);
+      const r = range.getBoundingClientRect();
+      pen.setTransform(1, 0, 0, 1, 0, 0);
+      pen.font = font;
+      const m = pen.measureText(word);
+      const base = r.top - box.top + r.height / 2 + (m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2;
+      const widths = [...word].map((_, i) => pen.measureText(word.slice(0, i)).width), fit = r.width / m.width;
+      [...word].forEach((letter, i) => {
+        for (const [x, y, steep] of shape(font, size, letter)) {
+          puffs.push([r.left - box.left + widths[i] * fit + x, base + y, thick * (steep ? 0.4 : 0.75 + Math.random() * 0.45), Math.random() * 0.55]);
+        }
+      });
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = (box.width + PAD * 2) * ratio;
+    canvas.height = (box.height + PAD * 2) * ratio;
+    canvas.style.width = box.width + PAD * 2 + 'px';
+    canvas.style.height = box.height + PAD * 2 + 'px';
+    const item = { node, canvas, puffs, size, growth: calm ? 1 : grown.get(text) ?? 0 };
+    draw(item);
+    return item;
+  }
+
+  function draw({ canvas, puffs, growth, size }) {
+    const g = canvas.getContext('2d'), lift = size > 28 ? 0.4 : size < 21 ? 1.25 : 0.8; // mayda harfda qor harfni yopmaydi
+    g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, canvas.width, canvas.height);
-    for (const [color, shift] of [['#a9c3d4', 1], ['#fff', 0]]) {
+    g.setTransform(ratio, 0, 0, ratio, PAD * ratio, (PAD - (size < 21 ? 0.9 : 0)) * ratio);
+    const edge = Math.min(1, size / 40);
+    for (const [color, shift, extra] of [['#93b4c9', edge, 0.2], ['#fff', 0, 0]]) {
       g.fillStyle = color;
       g.beginPath();
       for (const [x, y, r, late] of puffs) {
-        const k = Math.max(0, Math.min(1, (growth - late) / 0.5)) * r;
-        if (k <= 0.2) continue;
-        g.moveTo(x + k, y - k * 0.35 + shift);
-        g.arc(x, y - k * 0.35 + shift, k, 0, 6.3);
+        const k = Math.max(0, Math.min(1, (growth - late) / 0.45)) * r;
+        if (k <= 0.15) continue;
+        g.moveTo(x + k + extra, y - k * lift + shift);
+        g.arc(x, y - k * lift + shift, k + extra, 0, 6.3);
       }
       g.fill();
     }
   }
-  measure();
-  new ResizeObserver(measure).observe(title);
-  if (calm) return;
-  const timer = setInterval(() => {
-    if (document.hidden || document.getElementById('intro')) return;
-    growth += 0.025;
-    draw();
-    if (growth >= 1) clearInterval(timer);
-  }, 250);
-});
+
+  // Yozuv joyidan surilsa, qor ham birga suriladi.
+  function place() {
+    const range = document.createRange();
+    for (const { node, canvas } of items) {
+      range.selectNodeContents(node);
+      const box = range.getBoundingClientRect();
+      canvas.hidden = !box.width;
+      canvas.style.transform = `translate(${box.left + scrollX - PAD}px,${box.top + scrollY - PAD}px)`;
+    }
+  }
+
+  async function collect() {
+    const mine = ++round, found = [];
+    let since = performance.now();
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, node =>
+      node.nodeType === 3 ? (node.data.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP)
+        : node === layer || node.matches(SKIP) || node.tagName === 'DIALOG' || node.hidden ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_SKIP);
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    for (const node of nodes) {
+      // Sekin qurilmada sahifa qotmasligi uchun ish kadrlarga bo'linadi.
+      if (performance.now() - since > 10) {
+        await new Promise(requestAnimationFrame);
+        if (mine !== round) return;
+        since = performance.now();
+      }
+      const item = node.isConnected && build(node);
+      if (item) found.push(item);
+    }
+    items = found;
+    layer.replaceChildren(...items.map(item => item.canvas));
+    place();
+  }
+
+  // Sahifa o'zgarsa: eskisi darhol joyiga suriladi, to'xtagach qaytadan o'lchanadi.
+  function changed() {
+    round++;
+    place();
+    clearTimeout(timer);
+    timer = setTimeout(collect, 750);
+  }
+
+  async function start() {
+    await document.fonts.ready;
+    while (document.getElementById('intro')) await new Promise(resolve => setTimeout(resolve, 200));
+    document.body.append(layer);
+    changed();
+    new ResizeObserver(changed).observe(document.querySelector('main'));
+    new MutationObserver(list => {
+      if (list.some(({ target }) => !target.parentElement?.closest('.kadr') && target.id !== 'sahna-gap')) changed();
+    }).observe(document.querySelector('main'), { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'open'] });
+    addEventListener('resize', changed);
+    if (calm) return;
+    setInterval(() => {
+      if (document.hidden) return;
+      for (const item of items) {
+        if (item.growth >= 1 || item.canvas.hidden) continue;
+        const { top, bottom } = item.canvas.getBoundingClientRect();
+        if (bottom < 0 || top > innerHeight) continue;
+        item.growth += 0.03;
+        grown.set(item.node.data, item.growth);
+        draw(item);
+      }
+    }, STEP);
+  }
+  start();
+}

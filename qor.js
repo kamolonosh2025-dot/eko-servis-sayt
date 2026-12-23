@@ -1,4 +1,4 @@
-// Laylak qor: bir-biriga yopishgan mayda kristallardan iborat yirik, momiq parchalar tinch havoda sekin tushadi.
+// Qish bo'roni: bir-biriga yopishgan mayda kristallardan iborat momiq parchalar tinimsiz shamolda yonlab uchadi.
 // Yozuv, maydon va tugmalarning ortidan o'tadi, bosishga xalaqit bermaydi.
 const canvas = document.getElementById('qor');
 const FRAME = 1000 / 30;
@@ -76,6 +76,32 @@ if (document.documentElement.classList.contains('qish') && !matchMedia('(prefers
   const sprites = LAYERS.map(layer => clumps.map(c => resized(c, layer.detail)));
   let W = 0, H = 0, ratio = Math.min(devicePixelRatio || 1, 1.5), flakes = [], last = 0, frames = 0, spent = 0, clock = rand(0, 100);
 
+  // Shamol olib uchayotgan mayda qor
+  const powder = Array.from({ length: Math.min(230, Math.max(85, Math.round(innerWidth / 6))) }, () => ({ x: Math.random(), y: Math.random(), near: Math.random(), phase: rand(0, 6.3) }));
+  function drawPowder(storm, dt) {
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = '#fff';
+    for (const [from, to] of [[0, 0.5], [0.5, 1]]) {
+      ctx.globalAlpha = storm * (0.65 + from * 0.6);
+      ctx.lineWidth = 1.8 + from * 2.4;
+      ctx.beginPath();
+      for (const p of powder) {
+        if (p.near < from || p.near >= to) continue;
+        p.phase += dt * 2.2;
+        const vx = (260 + 420 * p.near) * storm, vy = 60 + 70 * p.near + 55 * Math.sin(p.phase);
+        p.x += vx * dt / W;
+        p.y += vy * dt / H;
+        if (p.x > 1.05) { p.x = -0.05; p.y = Math.random(); }
+        if (p.y > 1.02) p.y = -0.02;
+        const x = p.x * W, y = p.y * H;
+        ctx.moveTo(x, y);
+        ctx.lineTo(x - vx * 0.045, y - vy * 0.045);
+      }
+      ctx.stroke();
+    }
+  }
+
   // Barmoq yoki sichqoncha yaqinidan o'tsa, qor shamoldek chetga uchadi.
   const hand = { x: -999, y: -999, vx: 0, vy: 0 };
   addEventListener('pointermove', event => {
@@ -123,8 +149,9 @@ if (document.documentElement.classList.contains('qish') && !matchMedia('(prefers
       frames = spent = 0;
     }
     clock += dt;
-    // Shamol: deyarli tinch, ahyon-ahyonda yengil esib qo'yadi.
-    const wind = 5 * Math.sin(clock * 0.21) + 20 * Math.max(0, Math.sin(clock * 0.13) * Math.sin(clock * 0.37 + 1)) ** 2;
+    // Shamol hech to'xtamaydi, kuchi esa tabiiy ravishda goh oshib, goh pasayadi (0,45 dan 1 gacha).
+    const storm = 0.72 + 0.14 * Math.sin(clock * 0.53) + 0.09 * Math.sin(clock * 1.27 + 2) + 0.05 * Math.sin(clock * 2.9);
+    const wind = 215 * storm;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     hand.vx *= 0.8;
@@ -142,7 +169,7 @@ if (document.documentElement.classList.contains('qish') && !matchMedia('(prefers
       f.vx *= 1 - 1.8 * dt;
       f.vy *= 1 - 1.8 * dt;
       f.x += (wind * near + drift + f.vx) * dt;
-      f.y += (f.speed * (1 - 0.22 * Math.cos(f.phase * 2)) + f.vy) * dt;
+      f.y += (f.speed * (1 + 0.8 * storm) * (1 - 0.22 * Math.cos(f.phase * 2)) + f.vy) * dt;
       f.angle += (f.turn + drift * 0.012) * dt;
       if (f.y > H + f.size) Object.assign(f, flake(LAYERS.indexOf(layer), -f.size));
       if (f.x > W + 80) f.x = -70; else if (f.x < -80) f.x = W + 70;
@@ -152,6 +179,7 @@ if (document.documentElement.classList.contains('qish') && !matchMedia('(prefers
       ctx.setTransform(c, s, -s * flat, c * flat, f.x * ratio, f.y * ratio);
       ctx.drawImage(f.sprite, -0.5, -0.5, 1, 1);
     }
+    drawPowder(storm, dt);
     ctx.globalAlpha = 1;
   }
   addEventListener('resize', resize);
