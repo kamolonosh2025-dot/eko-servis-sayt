@@ -1,4 +1,4 @@
-import { $, DEMO, api, bindForm, el, formatPhone } from './common.js?v=2612230750';
+import { $, DEMO, api, bindForm, el, formatPhone } from './common.js?v=2612230752';
 
 const VIEWS = ['bosh', 'royxat', 'tanishuv'];
 const SECTIONS = [

@@ -1,63 +1,19 @@
-// Kirish: logotip 10 000 bo'lakdan aylanib yig'iladi, keyin bosh sahifadagi o'rniga boradi.
-// Bo'laklarni videokarta (WebGL) harakatlantiradi, shuning uchun son ko'p bo'lsa ham telefon qiynalmaydi.
+// Kirish: logotip 10 000 bo'lakdan yig'iladi, tez aylanadi va bosh sahifadagi o'rniga boradi.
+// Bo'laklar to'g'ridan-to'g'ri piksellarga yoziladi: videokarta yoki WebGL kerak emas, eski kompyuterda ham ishlaydi.
 const box = document.getElementById('intro');
 const target = document.getElementById('logo');
 const GRID = 114; // 114 x 114 dan bo'sh burchaklar chiqarilsa, 10 000 ga yaqin bo'lak qoladi
-const BUILD = 700, MOVE = 600; // yig'ilish, keyin aylanib o'rniga borish
-const TURNS = 2;
-const ease = t => 1 - (1 - t) ** 3;
-const clamp = t => Math.min(1, Math.max(0, t));
+const BUILD = 1100, SPIN = 1250;
+const MAX_PIXELS = 900000;
 
 function finish() { box.remove(); target.style.visibility = ''; }
 
-const VERTEX = `
-attribute vec2 cell;   // logotipdagi o'rni, 0..1
-attribute vec4 chance; // yo'nalish, balandlik, uzoqlik, kechikish
-uniform vec2 screen, center;
-uniform float size, time, point, spin;
-varying vec2 uv;
-varying float shown;
-void main() {
-  float t = clamp((time - chance.w * .3) / .7, 0., 1.);
-  float e = 1. - pow(1. - t, 3.);
-  vec2 home = (cell - .5) * size;
-  // Bo'laklar ekran chetlaridan uchib keladi, butun rasm esa tekis aylanadi.
-  float a = chance.x * 6.283, far = length(screen) * (.35 + chance.z * .25);
-  vec2 p = mix(vec2(cos(a), sin(a)) * far, home, e);
-  vec2 at = center + vec2(p.x * cos(spin) - p.y * sin(spin), p.x * sin(spin) + p.y * cos(spin));
-  gl_Position = vec4(at.x / screen.x * 2. - 1., 1. - at.y / screen.y * 2., 0., 1.);
-  gl_PointSize = point * mix(.6, 1., e);
-  uv = cell;
-  shown = .35 + .65 * e;
-}`;
-const FRAGMENT = `
-#ifdef GL_FRAGMENT_PRECISION_HIGH
-precision highp float;
-#else
-precision mediump float;
-#endif
-uniform sampler2D logo;
-uniform float piece, turn;
-varying vec2 uv;
-varying float shown;
-void main() {
-  vec2 d = (gl_PointCoord - .5) * piece;
-  gl_FragColor = texture2D(logo, uv + vec2(d.x * cos(turn) + d.y * sin(turn), d.y * cos(turn) - d.x * sin(turn))) * shown;
-}`;
+// Mas'ul sahifasidan qaytganda takrorlanmaydi.
+const inside = document.referrer.startsWith(new URL('.', location.href).href);
+if (inside || matchMedia('(prefers-reduced-motion: reduce)').matches) finish();
+else play().catch(finish);
 
-function program(gl) {
-  const p = gl.createProgram();
-  for (const [type, source] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]]) {
-    const shader = gl.createShader(type);
-    gl.shaderSource(shader, source);
-    gl.compileShader(shader);
-    gl.attachShader(p, shader);
-  }
-  gl.linkProgram(p);
-  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
-  gl.useProgram(p);
-  return p;
-}
+const nextFrame = () => new Promise(requestAnimationFrame);
 
 async function play() {
   const image = new Image();
@@ -66,86 +22,92 @@ async function play() {
   const stop = () => { stopped = true; finish(); };
   box.addEventListener('click', stop);
   // Internet sekin bo'lsa odam logotipni kutib qolmaydi.
-  const slow = setTimeout(stop, 1500);
+  const slow = setTimeout(stop, 3000);
   await image.decode();
   clearTimeout(slow);
   if (stopped) return;
-  setTimeout(stop, BUILD + MOVE + 3000);
+  setTimeout(stop, 7000);
 
-  const back = box.querySelector('i');
-  const canvas = box.querySelector('canvas');
-  const ratio = Math.min(devicePixelRatio || 1, 2);
   const W = innerWidth, H = innerHeight;
-  canvas.width = W * ratio;
-  canvas.height = H * ratio;
-  const gl = canvas.getContext('webgl', { antialias: false, depth: false });
-  if (!gl) return stop(); // juda eski telefon: sayt kirishsiz ochiladi
+  const ratio = Math.min(devicePixelRatio || 1, 2, Math.sqrt(MAX_PIXELS / (W * H)));
+  const canvas = box.querySelector('canvas');
+  const w = canvas.width = Math.round(W * ratio), h = canvas.height = Math.round(H * ratio);
+  const ctx = canvas.getContext('2d');
+  const screen = ctx.createImageData(w, h);
+  const pixels = new Uint32Array(screen.data.buffer);
 
-  // Logotipning bo'sh burchaklariga bo'lak kerak emas.
-  const probe = document.createElement('canvas');
-  probe.width = probe.height = GRID;
-  const small = probe.getContext('2d');
-  small.drawImage(image, 0, 0, GRID, GRID);
-  const alpha = small.getImageData(0, 0, GRID, GRID).data;
-  const data = [];
+  // Har bir bo'lak k x k piksel.
+  const k = Math.max(2, Math.round(Math.min(W * 0.86, H * 0.7, 520) * ratio / GRID));
+  const S = GRID * k;
+  const sheet = document.createElement('canvas');
+  sheet.width = sheet.height = S;
+  const sheetCtx = sheet.getContext('2d', { willReadFrequently: true });
+  sheetCtx.imageSmoothingQuality = 'high';
+  sheetCtx.drawImage(image, 0, 0, S, S);
+  const source = new Uint32Array(sheetCtx.getImageData(0, 0, S, S).data.buffer);
+
+  const FIELDS = 6; // logotipdagi o'rni, boshlang'ich joyi, kechikishi, rasmdagi boshi
+  const list = [];
   for (let row = 0; row < GRID; row++) for (let col = 0; col < GRID; col++) {
-    if (alpha[(row * GRID + col) * 4 + 3]) data.push((col + 0.5) / GRID, (row + 0.5) / GRID, Math.random(), Math.random(), Math.random(), Math.random());
+    const first = row * k * S + col * k;
+    let filled = false;
+    for (let y = 0; y < k && !filled; y++) for (let x = 0; x < k; x++) if (source[first + y * S + x] >>> 24) { filled = true; break; }
+    if (!filled) continue;
+    const angle = Math.random() * 2 * Math.PI, far = Math.sqrt(Math.random()) * Math.hypot(w, h) * 0.52;
+    // Birinchi kadrdayoq hamma bo'lak ekran bo'ylab sochilib ko'rinib turadi.
+    list.push(col * k - S / 2, row * k - S / 2, Math.cos(angle) * far, Math.sin(angle) * far, Math.random() * 0.35, first);
   }
-  const count = data.length / 6;
-  box.dataset.bolaklar = count;
+  const pieces = new Float32Array(list);
+  box.dataset.bolaklar = pieces.length / FIELDS;
 
-  const p = program(gl);
-  const at = name => gl.getUniformLocation(p, name);
-  gl.viewport(0, 0, canvas.width, canvas.height);
-  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW);
-  for (const [name, length, offset] of [['cell', 2, 0], ['chance', 4, 8]]) {
-    const place = gl.getAttribLocation(p, name);
-    gl.enableVertexAttribArray(place);
-    gl.vertexAttribPointer(place, length, gl.FLOAT, false, 24, offset);
+  function draw(time) {
+    pixels.fill(0);
+    const turn = (1 - time) ** 2 * 2.4, c = Math.cos(turn), s = Math.sin(turn);
+    for (let i = 0; i < pieces.length; i += FIELDS) {
+      let t = (time - pieces[i + 4]) / 0.65;
+      t = t < 0 ? 0 : t > 1 ? 1 : t;
+      const e = t < 0.5 ? 4 * t * t * t : 1 - (2 - 2 * t) ** 3 / 2;
+      const x = pieces[i + 2] + (pieces[i] - pieces[i + 2]) * e, y = pieces[i + 3] + (pieces[i + 1] - pieces[i + 3]) * e;
+      const left = Math.round(w / 2 + x * c - y * s), top = Math.round(h / 2 + x * s + y * c);
+      if (left < 0 || top < 0 || left + k > w || top + k > h) continue;
+      for (let r = 0, from = pieces[i + 5], to = top * w + left; r < k; r++, from += S, to += w) {
+        for (let q = 0; q < k; q++) { const color = source[from + q]; if (color >>> 24) pixels[to + q] = color; }
+      }
+    }
+    ctx.putImageData(screen, 0, 0);
   }
-  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
-  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
-  for (const side of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, side, gl.CLAMP_TO_EDGE);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-  gl.enable(gl.BLEND);
-  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-  gl.uniform2f(at('screen'), W, H);
-  const uniform = { center: at('center'), size: at('size'), time: at('time'), point: at('point'), piece: at('piece'), spin: at('spin'), turn: at('turn') };
 
-  const size = Math.min(W * 0.86, H * 0.7, 520);
-  const place = target.getBoundingClientRect();
-  const to = place.width ? { x: place.left + place.width / 2, y: place.top + place.height / 2, size: place.width } : { x: W / 2, y: H / 2, size };
   target.style.visibility = 'hidden';
-
-  let last, time = 0;
-  requestAnimationFrame(function frame(now) {
+  draw(0);
+  // Soat birinchi kadr ekranga chiqqandan keyin yuradi.
+  await nextFrame();
+  let last = await nextFrame(), time = 0, frames = 0;
+  while (time < BUILD) {
+    const now = await nextFrame();
     if (stopped) return;
-    // Telefon band bo'lib qolsa, bo'laklar sakrab ketmaydi.
-    time += Math.min(34, now - (last ?? now));
+    // Kompyuter band bo'lib qolsa, bo'laklar sakramaydi.
+    time += Math.min(50, now - last);
     last = now;
-    const move = ease(clamp((time - BUILD) / MOVE));
-    const spin = (ease(clamp(time / (BUILD + MOVE))) - 1) * TURNS * 2 * Math.PI;
-    if (move === 1) { stop(); return; }
-    const width = size + (to.size - size) * move;
-    // Bo'lak biroz katta olinadi, aylanayotgan logotipda tirqish ko'rinmaydi.
-    const point = Math.ceil(width / GRID * ratio * 1.42) + 1;
-    gl.uniform2f(uniform.center, W / 2 + (to.x - W / 2) * move, H / 2 + (to.y - H / 2) * move);
-    gl.uniform1f(uniform.size, width);
-    gl.uniform1f(uniform.time, clamp(time / BUILD));
-    gl.uniform1f(uniform.point, point);
-    gl.uniform1f(uniform.piece, point / (width * ratio));
-    gl.uniform1f(uniform.spin, spin);
-    gl.uniform1f(uniform.turn, spin);
-    gl.clear(gl.COLOR_BUFFER_BIT);
-    gl.drawArrays(gl.POINTS, 0, count);
-    back.style.opacity = 1 - move;
-    requestAnimationFrame(frame);
-  });
-}
+    draw(Math.min(1, time / BUILD));
+    box.dataset.kadrlar = ++frames;
+  }
 
-// Mas'ul sahifasidan qaytganda takrorlanmaydi.
-const inside = document.referrer.startsWith(new URL('.', location.href).href);
-if (inside || matchMedia('(prefers-reduced-motion: reduce)').matches) finish();
-else play().catch(finish);
+  // Yig'ilgan logotip: ikki marta tez aylanadi, keyin o'rniga boradi.
+  const size = S / ratio;
+  image.alt = '';
+  image.style.cssText = `position:absolute;left:${W / 2 - size / 2}px;top:${H / 2 - size / 2}px;width:${size}px;height:${size}px`;
+  box.append(image);
+  await nextFrame();
+  canvas.remove();
+  const place = target.getBoundingClientRect();
+  const there = place.width
+    ? `translate(${place.left + place.width / 2 - W / 2}px, ${place.top + place.height / 2 - H / 2}px) scale(${place.width / size})`
+    : 'translate(0px, 0px) scale(1)';
+  box.querySelector('i').animate({ opacity: [1, 1, 0], offset: [0, 0.72, 1] }, { duration: SPIN, fill: 'forwards' });
+  await image.animate([
+    { transform: 'translate(0px, 0px) scale(1) rotate(0deg)', easing: 'cubic-bezier(.3,.05,.2,1)' },
+    { transform: 'translate(0px, 0px) scale(1) rotate(720deg)', offset: 0.75, easing: 'ease-in-out' },
+    { transform: there + ' rotate(720deg)' },
+  ], { duration: SPIN, fill: 'forwards' }).finished;
+  stop();
+}

@@ -102,13 +102,13 @@ ol.qadam b{display:block;font-size:18px}
 
 /* Logotip tekis aylanadi, ortidagi barglar halqasi teskari tomonga. */
 .aylan{position:relative}
-.aylan img{position:relative;display:block;width:100%;height:auto;animation:aylan 45s linear infinite}
-.aylan::before{content:"";position:absolute;inset:-7%;background:url(halqa.svg?v=2612230750) center/100% no-repeat;animation:aylan 60s linear infinite reverse}
+.aylan img{position:relative;display:block;width:100%;height:auto;animation:aylan 12s linear infinite}
+.aylan::before{content:"";position:absolute;inset:-7%;background:url(halqa.svg?v=2612230752) center/100% no-repeat;animation:aylan 18s linear infinite reverse}
 body:has(#intro) :is(.aylan img,.aylan::before,.bulut i){animation:none}
 @keyframes aylan{to{transform:rotate(360deg)}}
 .bulut{display:none}
 .qish .bulut{display:block;position:relative;z-index:1;height:78px;margin-bottom:-78px;overflow:hidden;pointer-events:none}
-.bulut i{position:absolute;top:0;left:0;height:78px;width:calc(100% + 636px);background:url(bulut.svg?v=2612230750) 0 0/636px 78px repeat-x;animation:bulut 45s linear infinite}
+.bulut i{position:absolute;top:0;left:0;height:78px;width:calc(100% + 636px);background:url(bulut.svg?v=2612230752) 0 0/636px 78px repeat-x;animation:bulut 45s linear infinite}
 @keyframes bulut{to{transform:translateX(-636px)}}
 .qish main>section>.hero{padding-top:56px}
 .qish main>section:not(#v-bosh)>div{padding-top:84px}
