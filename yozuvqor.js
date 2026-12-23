@@ -1,7 +1,7 @@
-// Qor hamma yozuv harflarining ustiga qo'nib, sekin-asta qalinlashadi va o'sha yerda qoladi.
-// Telefon raqamlari, narx va odam yozadigan kataklar toza qoladi.
+// Qor sarlavha harflarining ustiga qo'nib, sekin-asta qalinlashadi va o'sha yerda qoladi.
+// Mayda matn, tugma, telefon raqami, narx va kataklar toza qoladi: ular tiniq o'qilishi kerak.
 const SKIP = '.raqam, .past, #aloqa, [data-narx], .e, #sahna-gap, datalist, script, [aria-hidden=true]';
-const PAD = 12, STEP = 400; // chetidagi joy; qor har STEP ms da sal qalinlashadi
+const PAD = 12, SMALLEST = 18, STEP = 400; // chetidagi joy; qor har STEP ms da sal qalinlashadi
 
 if (document.documentElement.classList.contains('qish')) {
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -13,7 +13,7 @@ if (document.documentElement.classList.contains('qish')) {
   const pen = probe.getContext('2d', { willReadFrequently: true });
   const shapes = new Map(); // shrift va harf -> harfning tepa chizig'i
   const grown = new Map(); // yozuv -> yig'ilgan qor, sahifa qayta chizilsa ham yo'qolmaydi
-  let items = [], timer = 0, round = 0;
+  let items = [], glints = [], timer = 0, round = 0;
 
   // Harfning har ustunida eng yuqori nuqta, asosiy chiziqdan necha piksel tepada.
   function shape(font, size, letter) {
@@ -31,7 +31,7 @@ if (document.documentElement.classList.contains('qish')) {
       return -1;
     };
     const points = [];
-    for (let x = 0; x < w * k; x += Math.max(2, Math.round(size / 11))) {
+    for (let x = 0; x < w * k; x += Math.max(2, Math.round(size / 16))) {
       const y = top(x);
       if (y < 0) continue;
       // Tik qiyalikda qor turmaydi.
@@ -44,11 +44,12 @@ if (document.documentElement.classList.contains('qish')) {
 
   function build(node) {
     const el = node.parentElement, style = getComputedStyle(el), size = parseFloat(style.fontSize);
+    if (size < SMALLEST) return;
     const font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`, range = document.createRange();
     range.selectNodeContents(node);
     const box = range.getBoundingClientRect();
     if (!box.width) return;
-    const text = node.data, puffs = [], thick = Math.min(3.4, size < 21 ? 1.15 : 0.55 + size / 17);
+    const text = node.data, puffs = [], thick = Math.min(3.4, 0.45 + size / 17);
     for (const { 0: word, index } of text.matchAll(/\S+/g)) {
       range.setStart(node, index);
       range.setEnd(node, index + word.length);
@@ -60,7 +61,7 @@ if (document.documentElement.classList.contains('qish')) {
       const widths = [...word].map((_, i) => pen.measureText(word.slice(0, i)).width), fit = r.width / m.width;
       [...word].forEach((letter, i) => {
         for (const [x, y, steep] of shape(font, size, letter)) {
-          puffs.push([r.left - box.left + widths[i] * fit + x, base + y, thick * (steep ? 0.4 : 0.75 + Math.random() * 0.45), Math.random() * 0.55]);
+          puffs.push([r.left - box.left + widths[i] * fit + x, base + y, thick * (steep ? 0.45 : 0.95 + 0.2 * Math.sin(puffs.length * 0.37) + 0.1 * Math.sin(puffs.length * 1.3)), 0.28 + 0.27 * Math.sin(puffs.length * 0.21 + index)]);
         }
       });
     }
@@ -75,10 +76,10 @@ if (document.documentElement.classList.contains('qish')) {
   }
 
   function draw({ canvas, puffs, growth, size }) {
-    const g = canvas.getContext('2d'), lift = size > 28 ? 0.4 : size < 21 ? 1.25 : 0.8; // mayda harfda qor harfni yopmaydi
+    const g = canvas.getContext('2d'), lift = size > 28 ? 0.4 : 0.8; // mayda harfda qor harfni yopmaydi
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, canvas.width, canvas.height);
-    g.setTransform(ratio, 0, 0, ratio, PAD * ratio, (PAD - (size < 21 ? 0.9 : 0)) * ratio);
+    g.setTransform(ratio, 0, 0, ratio, PAD * ratio, (PAD - (size < 21 ? 0.7 : 0)) * ratio);
     const edge = Math.min(1, size / 40);
     for (const [color, shift, extra] of [['#93b4c9', edge, 0.2], ['#fff', 0, 0]]) {
       g.fillStyle = color;
@@ -102,6 +103,20 @@ if (document.documentElement.classList.contains('qish')) {
       canvas.hidden = !box.width;
       canvas.style.transform = `translate(${box.left + scrollX - PAD}px,${box.top + scrollY - PAD}px)`;
     }
+    for (const { el, item, x, y } of glints) {
+      el.hidden = item.canvas.hidden;
+      el.style.translate = item.canvas.style.transform.slice(10, -1).split(',').map((v, i) => parseFloat(v) + PAD + [x, y][i] + 'px').join(' ');
+    }
+  }
+
+  // Katta sarlavha ustidagi qorda onda-sonda muz uchqunlari yaltiraydi.
+  function sparks() {
+    glints = calm ? [] : items.filter(item => item.size > 28 && item.node.parentElement.closest('.hero')).map((item, i) => {
+      const [x, y] = item.puffs[Math.floor(item.puffs.length * (0.2 + 0.6 * Math.random()))], el = document.createElement('i');
+      el.style.animationDelay = 4 + i * 1.9 + 's';
+      return { el, item, x, y: y - 1 };
+    });
+    return glints.map(glint => glint.el);
   }
 
   async function collect() {
@@ -123,7 +138,7 @@ if (document.documentElement.classList.contains('qish')) {
       if (item) found.push(item);
     }
     items = found;
-    layer.replaceChildren(...items.map(item => item.canvas));
+    layer.replaceChildren(...items.map(item => item.canvas), ...sparks());
     place();
   }
 

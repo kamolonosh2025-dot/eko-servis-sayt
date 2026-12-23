@@ -56,8 +56,8 @@ if (card && document.documentElement.classList.contains('qish')) {
   }
   function update(dt) {
     for (const f of flakes) {
-      f.y += f.v * 1.5 * dt;
-      f.x = (f.x + f.v * 1.9 * dt) % W; // shamol yonga suradi
+      f.y += f.v * dt;
+      f.x = (f.x + f.v * 0.35 * dt) % W; // shamol yonga suradi
       f.p += dt;
       const i = Math.round(f.x / STEP);
       if (f.y > -(piles[i] ?? 0)) {
