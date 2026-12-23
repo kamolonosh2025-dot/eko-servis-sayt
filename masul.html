@@ -5,16 +5,17 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Eko servis, mas'ul sahifasi</title>
 <meta name="robots" content="noindex">
+<link rel="icon" href="favicon.png">
 <link rel="stylesheet" href="style.css">
 <script type="module" src="masul.js"></script>
 </head>
 <body>
 <p class="demo" id="sinov" hidden>Sinov rejimi: ma'lumot faqat shu telefonda saqlanadi. Haqiqiy raqamingizni yozmang.</p>
-<header><a class="logo" href="index.html">Eko servis</a></header>
+<header><a class="logo" href="index.html" aria-label="Eko-Servis"><img src="logo-kichik.webp" alt="" width="48" height="48"><span><b>EKO</b>-SERVIS</span></a></header>
 <main>
-<section id="v-kirish" hidden><div><h2>Mas'ul uchun kirish</h2><form id="f-kirish" novalidate>
+<section id="v-kirish" hidden><div class="yon"><img class="belgi" src="logo.webp" alt="" width="760" height="760"><div><h2>Mas'ul uchun kirish</h2><form id="f-kirish" novalidate>
 <div><label for="parol">Parol</label><input id="parol" type="password" autocomplete="current-password" aria-describedby="e-parol"><p class="e" id="e-parol"></p></div>
-<div><button>Kirish</button><p class="e" id="e-kirish" role="alert"></p></div></form></div></section>
+<div><button>Kirish</button><p class="e" id="e-kirish" role="alert"></p></div></form></div></div></section>
 <section id="v-panel" hidden><div><div class="top"><h2>Ro'yxatdan o'tganlar</h2><button class="alt" id="chiqish" type="button">Chiqish</button></div><p id="mp" aria-live="polite"></p>
 <details class="set"><summary>Saytdagi ma'lumotlarni yozish</summary><p>Bu yerga yozilgan matn saytning Tanishuv sahifasida ko'rinadi. Bo'sh qolgan joy saytda ko'rsatilmaydi.</p>
 <form id="f-sozlama" novalidate>

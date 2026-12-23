@@ -5,33 +5,30 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Eko servis</title>
 <meta name="description" content="Har 2 kunda maxsus xodimlar kelib, maishiy chiqindini eshigingiz oldidan olib ketadi. Ro'yxatdan o'ting va olib ketish kunlarini ko'ring.">
+<meta property="og:title" content="Eko-Servis">
+<meta property="og:description" content="Har 2 kunda maxsus xodimlar kelib, chiqindini eshigingiz oldidan olib ketadi.">
+<meta property="og:image" content="https://kamolonosh2025-dot.github.io/eko-servis-sayt/ulashish.jpg">
+<link rel="icon" href="favicon.png">
 <link rel="stylesheet" href="style.css">
 <script type="module" src="app.js"></script>
+<script type="module" src="intro.js"></script>
 </head>
 <body>
+<div id="intro" aria-hidden="true"><canvas></canvas></div>
 <p class="demo" id="sinov" hidden>Sinov rejimi: ma'lumot faqat shu telefonda saqlanadi. Haqiqiy raqamingizni yozmang.</p>
-<header><a class="logo" href="#bosh">Eko servis</a><nav aria-label="Bo'limlar"><a href="#bosh">Bosh sahifa</a><a href="#tanishuv" id="nav-tan">Tanishuv</a><a href="#royxat" class="guest">Ro'yxatdan o'tish</a></nav></header>
+<header><a class="logo" href="#bosh" aria-label="Eko-Servis"><img src="logo-kichik.webp" alt="" width="48" height="48"><span><b>EKO</b>-SERVIS</span></a><nav aria-label="Bo'limlar"><a href="#bosh">Bosh sahifa</a><a href="#tanishuv" id="nav-tan">Tanishuv</a><a href="#royxat" class="guest">Ro'yxatdan o'tish</a></nav></header>
 <main>
 <section id="v-bosh"><div class="hero">
-<svg viewBox="0 0 1200 600" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-<circle cx="960" cy="235" r="62" fill="#ffd23f"/>
-<path d="M0 420Q220 300 470 385T900 350T1200 390V600H0Z" fill="#8fcbb0"/>
-<path d="M0 470Q300 370 620 455T1200 420V600H0Z" fill="#4fa67c"/>
-<path d="M0 535Q330 450 700 520T1200 490V600H0Z" fill="#1f7a52"/>
-<g id="tr"><path d="M536 400h12v90h-12z" fill="#5a4630"/><path d="M542 295C590 330 596 390 542 440C488 390 494 330 542 295Z" fill="#0f5a3c"/><path d="M542 295C590 330 596 390 542 440Z" fill="#2b8c60"/></g>
-<use href="#tr" x="110" y="38"/><use href="#tr" x="500" y="0"/><use href="#tr" x="-170" y="20"/>
-<g transform="translate(560 372)"><path d="M0 50L75 -8L150 50V148H0Z" fill="#fff"/><path d="M-14 54L75 -18L164 54L156 64L75 0L-6 64Z" fill="#12291f"/><path d="M88 78H126V148H88Z" fill="#2b8c60"/><circle cx="118" cy="114" r="3" fill="#ffd23f"/><path d="M20 78H62V112H20Z" fill="#bfe5ee"/><path d="M40 78H43V112H40Z" fill="#12291f"/>
-<path d="M181 116H190V148H181ZM195 116H204V148H195Z" fill="#12291f"/><path d="M178 76Q178 68 186 68H199Q207 68 207 76V120H178Z" fill="#ffd23f"/><path d="M178 94H207V100H178Z" fill="#fff"/><path d="M204 74L222 104" stroke="#ffd23f" stroke-width="8" stroke-linecap="round"/><circle cx="192" cy="54" r="11" fill="#c98f65"/><path d="M180 52Q181 40 192 40Q203 40 204 52H211V55H180Z" fill="#0f5a3c"/><path d="M219 106H229L227 112Q242 122 238 148H210Q206 122 221 112Z" fill="#12291f"/></g>
-</svg>
+<img id="logo" src="logo.webp" alt="Eko-Servis logotipi: chiqindi chiqarish xizmati. Toza shahar, sog'lom hayot!" width="760" height="760">
 <div><h1>Eko servisga xush kelibsiz</h1><p>Har 2 kunda maxsus xodimlarimiz belgilangan soatda kelib, qaysi qavatda tursangiz ham chiqib, chiqindini eshigingiz oldidan o'zlari olib ketadi. Manzilingiz bilan ro'yxatdan o'ting va olib ketish kunlarini ko'ring.</p><a class="btn" href="#royxat" id="cta">Ro'yxatdan o'tish</a></div></div></section>
-<section id="v-royxat" hidden><div><h2>Ro'yxatdan o'tish</h2>
+<section id="v-royxat" hidden><div class="yon"><img class="belgi" src="logo.webp" alt="" width="760" height="760" loading="lazy"><div><h2>Ro'yxatdan o'tish</h2>
 <form id="f-royxat" novalidate>
 <div><label for="ism">Ism va familiya</label><input id="ism" autocomplete="name" maxlength="100" aria-describedby="e-ism"><p class="e" id="e-ism"></p></div>
 <div><label for="tel">Telefon raqam</label><input id="tel" type="tel" autocomplete="tel" placeholder="+998 90 123 45 67" aria-describedby="e-tel"><p class="e" id="e-tel"></p></div>
 <div><label for="hudud">Tuman</label><input id="hudud" maxlength="100" aria-describedby="e-hudud"><p class="e" id="e-hudud"></p></div>
 <div><label for="manzil">Ko'cha, uy, qavat va xonadon</label><input id="manzil" placeholder="12-uy, 5-qavat, 35-xonadon" autocomplete="street-address" maxlength="200" aria-describedby="e-manzil"><p class="e" id="e-manzil"></p></div>
-<div><button>Ro'yxatdan o'tish</button><p class="e" id="e-royxat" role="alert"></p></div></form></div></section>
-<section id="v-tanishuv" hidden><div><h2 id="th" tabindex="-1"></h2><div id="jad" hidden><h3>Chiqindi olib ketiladigan kunlar</h3><ol id="kun"></ol><p id="joy"></p></div><div id="jarayon" hidden><p id="tp" aria-live="polite"></p><div class="bar"><i id="tb"></i></div></div><div id="tl"></div><div class="bot"><a class="btn" id="t-royxat" href="#royxat">Ro'yxatdan o'tish</a></div></div></section>
+<div><button>Ro'yxatdan o'tish</button><p class="e" id="e-royxat" role="alert"></p></div></form></div></div></section>
+<section id="v-tanishuv" hidden><div><div class="bosh"><img src="logo.webp" alt="" width="760" height="760" loading="lazy"><h2 id="th" tabindex="-1"></h2></div><div id="jad" hidden><h3>Chiqindi olib ketiladigan kunlar</h3><ol id="kun"></ol><p id="joy"></p></div><div id="jarayon" hidden><p id="tp" aria-live="polite"></p><div class="bar"><i id="tb"></i></div></div><div id="tl"></div><div class="bot"><a class="btn" id="t-royxat" href="#royxat">Ro'yxatdan o'tish</a></div></div></section>
 </main>
 <footer><p id="aloqa" hidden></p><p><a href="masul.html">Mas'ul uchun</a></p></footer>
 </body>
